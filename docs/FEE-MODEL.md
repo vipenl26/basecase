@@ -1,0 +1,156 @@
+# The fee model
+
+The brief was: creators earn a small reward, and the reward is proportional to the profit.
+This document says exactly what that means in Basecase, shows the arithmetic, and explains why it
+was built this way.
+
+## The rule
+
+When an investor redeems shares, the vault compares what those shares sold for with what the
+investor originally paid for them:
+
+```
+profit       = max(0, proceeds - costBasisOfSharesRedeemed)
+fee          = profit x performanceFeeBps / 10,000
+protocolFee  = fee x protocolFeeShareBps / 10,000
+creatorFee   = fee - protocolFee
+investorGets = proceeds - fee
+```
+
+- `performanceFeeBps` is chosen by the creator when the basket is created, between 0 and 2,000
+  (0% to 20%). It can never be changed afterwards.
+- `protocolFeeShareBps` is the protocol's slice of the fee (default 1,000, i.e. 10% of the fee,
+  hard-capped at 25%). It is copied into the basket at creation and also never changes.
+- There is **no other fee**: no management fee, no entry fee, no exit fee.
+
+Both numbers are public `immutable` values on the vault, so anyone can check the deal on-chain.
+The code is `_splitFee` in [BasketVault.sol](../contracts/src/BasketVault.sol).
+
+## Worked examples
+
+All examples use a 10% profit share and the default 10% protocol slice.
+
+### 1. Redeem at a profit
+
+Alice invests 1,000 USDC and receives 10 shares. The stocks rise 20%. She redeems all 10 shares
+and the vault sells the backing for 1,200 USDC.
+
+| | USDC |
+|---|---|
+| Proceeds | 1,200.00 |
+| Alice paid | 1,000.00 |
+| Profit | 200.00 |
+| Fee (10% of profit) | 20.00 |
+| of which creator | 18.00 |
+| of which protocol | 2.00 |
+| **Alice receives** | **1,180.00** |
+
+The fee is 10% of the 200 profit, not 10% of the 1,200 proceeds.
+
+### 2. Redeem at a loss
+
+Same start, but the stocks fall 20% and the backing sells for 800 USDC.
+
+| | USDC |
+|---|---|
+| Proceeds | 800.00 |
+| Alice paid | 1,000.00 |
+| Profit | 0 |
+| Fee | 0 |
+| **Alice receives** | **800.00** |
+
+### 3. Partial redemption
+
+Alice holds 10 shares that cost 1,000 USDC. After a 20% rise she redeems 4 shares for 480 USDC.
+Four tenths of her shares carry four tenths of her cost basis:
+
+| | USDC |
+|---|---|
+| Proceeds | 480.00 |
+| Cost basis of the 4 shares | 400.00 |
+| Profit | 80.00 |
+| Fee | 8.00 |
+| **Alice receives** | **472.00** |
+
+Her remaining 6 shares keep a cost basis of 600 USDC.
+
+### 4. Buying more at a different price
+
+Alice buys 10 shares for 1,000 USDC, the price doubles, and she buys 10 more for 2,000 USDC. Her
+cost basis is now 3,000 USDC across 20 shares (an average of 150 per share). If she sells all 20
+at the doubled price she receives 4,000, the profit is 1,000 and the fee is 100. Cost basis is
+averaged across everything an address holds; there is no first-in-first-out lot tracking.
+
+### 5. Trading costs come out before the creator is paid
+
+Profit is measured on real cash in and real cash out. DEX fees and price impact on the way in
+raise the cost basis; on the way out they lower the proceeds. If the market is flat and Alice
+buys and sells, she ends up slightly down because of trading costs, so there is no profit and no
+fee. The creator is never paid on paper gains that trading costs wiped out.
+
+Every one of these cases is a test in
+[contracts/test/BasketVault.t.sol](../contracts/test/BasketVault.t.sol).
+
+## How cost basis is tracked
+
+- `costBasis[account]` is the total USDC the account paid for the shares it currently holds.
+- A deposit adds exactly the USDC the vault spent (after the refund of unused USDC).
+- A redemption of `s` shares out of a balance `b` removes `costBasis x s / b`.
+- A **transfer** of shares moves the same pro-rata slice of cost basis to the receiver.
+
+That last point closes the obvious loophole. If cost basis stayed behind when shares moved, an
+investor sitting on a gain could shuffle shares between wallets to end up redeeming from one whose
+recorded cost is high, and pay no fee. Because basis travels with the shares, moving them around
+changes nothing: whoever redeems pays the fee on the gain since the shares were first bought with
+USDC.
+
+A side effect to be aware of: if basket shares are sold on a secondary market, the buyer inherits
+the seller's cost basis rather than the price they paid the seller. Shares with a low cost basis
+carry a larger latent fee, so they are worth slightly less than shares with a high one. Basket
+shares are best treated as a position you enter and exit through the vault.
+
+## When the creator actually receives money
+
+Fees are not sent to the creator during a redemption. They are set aside inside the vault
+(`accruedCreatorFees`) and the creator, or anyone on their behalf, calls `claimCreatorFees` to
+collect. This "pull" pattern means a problem with the creator's address (for example a USDC
+blacklisting) can never block investors from redeeming. Set-aside fees are excluded from the
+vault's backing, so they cannot be traded during a rebalance or counted as investor assets.
+
+## In-kind redemptions
+
+An investor can also withdraw the underlying tokens instead of USDC (`redeemInKind`), which works
+even if every DEX is down. No sale happens, so there are no cash proceeds to measure. The vault
+values the withdrawn tokens at the oracle's last price, computes the fee the same way, and
+withholds the same fraction of every token. The creator then claims those tokens instead of USDC.
+
+Example: the withdrawn tokens are worth 1,200 at oracle prices against a cost basis of 1,000. The
+fee is 20, which is 1/60 of the value, so 1/60 of each token is withheld.
+
+## Why this design
+
+**Why charge on realised profit per investor, rather than a fund-wide high-water mark?**
+The usual hedge-fund approach mints new shares to the manager whenever the fund's share price
+passes its previous peak. It keeps shares perfectly interchangeable, but it needs a trusted
+on-chain price to mint against, and it is unfair at the edges: someone who buys below the peak
+rides back up for free, and someone who buys at the peak pays for gains they did not get. The
+per-investor rule is the literal reading of "proportional to the profit": each person pays on
+their own gain, measured in real USDC, with no oracle involved in a cash redemption.
+
+**Why no management fee?** A flat percentage of assets pays the creator whether or not investors
+make money. The brief was a reward tied to profit, so there is none.
+
+**Why cap the fee at 20%?** So "small reward" is enforced by code rather than by promise. The cap
+is a constant in [BasketFactory.sol](../contracts/src/BasketFactory.sol).
+
+## Known limits of the model
+
+- **The creator is paid only when investors redeem.** A basket that is up 50% with no
+  redemptions has paid its creator nothing yet. The basket page shows the creator what is
+  accrued and what would be owed if holders exited now.
+- **No loss carry-forward across separate positions.** If an investor loses money in one basket
+  and makes money in another, the profitable basket still charges its fee. Within one basket,
+  averaging handles this naturally.
+- **In-kind fees depend on the oracle's last price.** Outside market hours that price can be
+  hours old, so the in-kind fee can be slightly high or low. Cash redemptions are unaffected.
+- **Rounding.** Fees round down, in the investor's favour, by at most one unit (0.000001 USDC).

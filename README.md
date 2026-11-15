@@ -1,0 +1,124 @@
+# Basecase
+
+Stock baskets on Base. A creator assembles a basket of tokenized stocks, anyone can buy the whole
+basket in one transaction, every holding and trade is visible on-chain, and the creator is paid
+only a share of the profit investors actually take home.
+
+Think of it as [smallcase](https://www.smallcase.com) rebuilt on top of the Coinbase tokenized
+stocks that launched on Base, and aimed at the "Programmable Stock Markets" track of
+[Stocks Maxxing Season](https://www.base.org/stocksmaxxing) (custom portfolios and indexes).
+
+> **Status: working prototype, unaudited, not deployed.** Everything runs end to end on a local
+> chain with mock stocks. The same contracts have also been run against the real tokenized
+> stocks and their Aerodrome pools on Base, but only in simulation (a fork test suite and a dry
+> run on a Base node). Nothing is deployed and no real money has moved. Read
+> [docs/SECURITY.md](docs/SECURITY.md) and the open items in
+> [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) before putting real money anywhere near it.
+
+## How it works, in one minute
+
+1. **A creator launches a basket.** They pick tokens and weights (say 40% NVDA, 30% MSFT, 30%
+   GOOGL) and a profit share (0 to 20%). The basket starts at $100 per share, and the weights are
+   frozen into a per-share recipe: exactly how much of each token backs one share.
+2. **An investor buys shares with USDC.** The basket's vault buys exactly the recipe for those
+   shares on a DEX and refunds any USDC it did not need. The investor receives basket shares,
+   which are ordinary ERC-20 tokens.
+3. **The vault remembers what each investor paid.** That is their cost basis.
+4. **When an investor sells,** the vault sells the backing, and if they made a profit, the
+   creator's share comes out of the profit only:
+
+   ```
+   profit = what you got back - what you paid      (zero if you lost money)
+   fee    = profit x creator's profit share
+   ```
+
+   No management fee, no entry fee, no exit fee. Redeem at a loss and the creator earns nothing.
+5. **The creator can rebalance,** but only by trading inside the vault, only into supported
+   tokens, and only at prices within 1% of the Chainlink oracle. They can never withdraw
+   investors' assets.
+
+The full reasoning is in [docs/FEE-MODEL.md](docs/FEE-MODEL.md) and
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Try it (about two minutes)
+
+You need [Foundry](https://getfoundry.sh) and Node.js 20 or newer.
+
+```bash
+./scripts/dev.sh
+```
+
+This starts a local chain on port 8546, deploys the protocol with ten mock stocks and three
+sample baskets, and serves the app at <http://localhost:5180>. No wallet needed: the app has
+built-in demo accounts (Creator, Alice, Bob) in the top-right menu.
+
+A good first tour:
+
+1. Open **AI Compute Leaders** and invest 1,000 USDC as Bob.
+2. Click **Demo controls** (bottom right) and push all prices up 10%.
+3. Redeem half. The panel shows your profit and the creator's cut before you sign.
+4. Switch to **Creator**, open the same basket, claim the fee, then rebalance to new weights.
+5. Go to **Create** and launch your own basket.
+
+## What it looks like
+
+| | |
+|---|---|
+| ![Explore page listing baskets](docs/screenshots/explore.png) Explore: every basket, read from the chain | ![Basket page as the creator](docs/screenshots/basket-creator.png) A basket, seen by its creator after a rebalance |
+| ![Redeem preview showing the fee](docs/screenshots/redeem.png) Redeeming: profit and the creator's share, before you sign | ![Create basket form](docs/screenshots/create.png) Creating a basket |
+
+## Repository map
+
+| Path | What is there |
+|---|---|
+| [contracts/](contracts/) | Solidity contracts, tests and deploy scripts (Foundry) |
+| [contracts/src/BasketVault.sol](contracts/src/BasketVault.sol) | One basket: shares, deposits, redemptions, the fee, rebalancing |
+| [contracts/src/BasketFactory.sol](contracts/src/BasketFactory.sol) | Creates baskets and lists them |
+| [contracts/src/OracleRegistry.sol](contracts/src/OracleRegistry.sol) | Chainlink price feeds and the supported-token list |
+| [contracts/src/adapters/SlipstreamAdapter.sol](contracts/src/adapters/SlipstreamAdapter.sol) | Trades through Aerodrome Slipstream on Base, where the stocks have their USDC pools |
+| [contracts/config/base-mainnet.json](contracts/config/base-mainnet.json) | Verified Base addresses: stock tokens, price feeds and pools |
+| [contracts/src/mocks/](contracts/src/mocks/) | Mock tokens, price feeds and DEX for the local demo |
+| [web/](web/) | The web app (React, TypeScript, viem) |
+| [web/scripts/simulate-base.mjs](web/scripts/simulate-base.mjs) | Dry-runs the whole flow against live Base without spending anything |
+| [scripts/dev.sh](scripts/dev.sh) | One command to run everything locally |
+| [docs/](docs/) | All documentation |
+
+## Documentation
+
+| Document | Read it for |
+|---|---|
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | The design, the main flows, and why each choice was made |
+| [docs/FEE-MODEL.md](docs/FEE-MODEL.md) | Exactly how the creator's reward is calculated, with worked examples |
+| [docs/CONTRACTS.md](docs/CONTRACTS.md) | Reference for every contract function, event and error |
+| [docs/BASE-INTEGRATION.md](docs/BASE-INTEGRATION.md) | How tokenized stocks on Base work and what was verified on-chain |
+| [docs/SECURITY.md](docs/SECURITY.md) | Who you have to trust, known limitations, what is not done |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Running locally, running tests, deploying to Base |
+| [docs/FRONTEND.md](docs/FRONTEND.md) | How the web app is put together |
+| [docs/HACKATHON.md](docs/HACKATHON.md) | Stocks Maxxing Season: track fit, rules, submission checklist |
+
+## Tests
+
+```bash
+cd contracts && forge test
+```
+
+27 unit and fuzz tests cover creation, deposits, redemptions, the fee, cost-basis transfers,
+in-kind redemption, rebalancing guard rails and a solvency invariant.
+
+Against the real thing, on a fork of Base mainnet:
+
+```bash
+cd contracts && forge test --fork-url https://mainnet.base.org --match-contract ForkTest
+```
+
+Five tests buy, redeem and rebalance a basket of all ten real tokenized stocks through their
+Aerodrome pools. Six more test the swap adapter on ordinary tokens, and
+`npm run simulate:base` (in `web/`) dry-runs the same flow on a live Base node. Details in
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+## Important
+
+Tokenized stocks on Base are offered only in eligible jurisdictions outside the United States.
+Running a product that pools investor money and pays a manager a performance fee is regulated
+activity in most countries. This repository is software, not legal or investment advice. Get
+proper advice before launching it to the public.
