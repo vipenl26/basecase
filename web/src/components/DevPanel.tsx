@@ -1,8 +1,8 @@
-// Demo controls, shown only on the local Anvil deployment.
+// Demo controls, shown only on deployments that use mock stocks (the local demo and testnet).
 //
-// Real stock prices cannot be moved on demand, so the local demo uses mock price feeds that
-// anyone can set. This panel is how you make a basket gain or lose value to watch the profit
-// share and fee logic work. None of this exists on a real network.
+// Real stock prices cannot be moved on demand, so the demo uses mock price feeds that anyone can
+// set. This panel is how you make a basket gain or lose value to watch the profit share and fee
+// logic work. None of this exists on mainnet.
 import { useState } from 'react';
 import { mockAggregatorAbi, mockErc20Abi } from '../abi';
 import { deployment } from '../config';
@@ -15,7 +15,7 @@ export function DevPanel() {
   const tokens = useTokens();
   const { send, busy } = useTx();
   const wallet = useWallet();
-  if (!deployment.local) return null;
+  if (!(deployment.mock ?? deployment.local)) return null;
 
   const move = (symbol: string, feed: `0x${string}`, priceE18: bigint, percent: number) => {
     // Feeds use 8 decimals; priceE18 has 18.
@@ -43,7 +43,8 @@ export function DevPanel() {
       {open && (
         <div className="devpanel-body">
           <p className="muted small">
-            Local chain only. Move mock stock prices to see profit, loss and creator fees.
+            {deployment.local ? 'Local chain only.' : 'Testnet with mock stocks: prices are shared by everyone using this demo.'}{' '}
+            Move mock stock prices to see profit, loss and creator fees.
           </p>
           <div className="row gap">
             <button className="btn small" disabled={busy} onClick={() => moveAll(10)}>All +10%</button>

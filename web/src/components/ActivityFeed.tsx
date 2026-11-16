@@ -54,11 +54,13 @@ export function ActivityFeed({ vault, tokens }: { vault: `0x${string}`; tokens: 
     <Card title="Activity">
       {activity.isLoading ? (
         <Empty>Loading…</Empty>
-      ) : !activity.data?.length ? (
-        <Empty>No activity yet.</Empty>
+      ) : activity.isError ? (
+        <Empty>Could not read activity from the RPC.</Empty>
+      ) : !activity.data?.items.length ? (
+        <Empty>{activity.data?.partialFrom ? 'No recent activity.' : 'No activity yet.'}</Empty>
       ) : (
         <ul className="activity">
-          {activity.data.map((a) => {
+          {activity.data.items.map((a) => {
             const d = describe(a, tokens);
             return (
               <li key={`${a.txHash}-${a.logIndex}`}>
@@ -73,6 +75,12 @@ export function ActivityFeed({ vault, tokens }: { vault: `0x${string}`; tokens: 
             );
           })}
         </ul>
+      )}
+      {activity.data?.partialFrom !== undefined && (
+        <p className="muted small">
+          Showing activity since block {activity.data.partialFrom.toString()}. This RPC limits log queries, so
+          older history is not loaded here; it is all on the block explorer.
+        </p>
       )}
     </Card>
   );

@@ -22,7 +22,9 @@ What it does:
 2. Deploys the protocol with mocks if it is not already deployed
    ([DeployLocal.s.sol](../contracts/script/DeployLocal.s.sol)): mock USDC, ten mock stocks at
    realistic prices, settable price feeds, a mock DEX charging 0.30% per swap, the registry, the
-   factory, three sample baskets, and one sample investment by Alice.
+   factory, three sample baskets, and one sample investment by Alice. The same setup is shared
+   with the testnet deployment through
+   [MockDeployment.sol](../contracts/script/MockDeployment.sol).
 3. Installs web dependencies on first run, copies ABIs and addresses into the web app, and
    serves it at <http://localhost:5180>.
 
@@ -207,11 +209,49 @@ deployed and no real money has moved.
 The deployer key only pays gas; once `OWNER` has accepted, it owns nothing. Never commit a
 private key. Pass it through the environment or use `--account` with a Foundry keystore.
 
-### Testnet
+### Testnet (Base Sepolia, mock stocks)
 
-The hackathon rules allow testnet submissions. Coinbase tokenized stocks may not exist on Base
-Sepolia, so a testnet deployment would use the mocks, the same way the local demo does:
-adapt `DeployLocal.s.sol` to take a real private key and run it with `--rpc-url base_sepolia`.
+The hackathon rules allow testnet submissions. Coinbase tokenized stocks do not exist on Base
+Sepolia, so [DeployTestnet.s.sol](../contracts/script/DeployTestnet.s.sol) deploys the same mocks
+as the local demo: mock USDC, ten mock stocks, price feeds anyone can set, the mock DEX, the
+registry, the factory and the three sample baskets. One key plays every role (deployer, protocol
+owner, treasury, creator of the sample baskets, first investor). The script refuses to run on
+Base mainnet.
+
+Cost: about 36 million gas, roughly 0.0002 ETH at Base Sepolia's usual gas price. Use a fresh key
+that holds nothing else, funded from a Base Sepolia faucet
+(listed at <https://docs.base.org/base-chain/tools/network-faucets>).
+
+```bash
+cd contracts
+export PRIVATE_KEY=0x...    # the fresh, faucet-funded key; never commit it
+export BASE_SEPOLIA_RPC_URL=https://sepolia.base.org
+forge script script/DeployTestnet.s.sol --rpc-url base_sepolia              # rehearsal
+forge script script/DeployTestnet.s.sol --rpc-url base_sepolia --broadcast  # deploy
+```
+
+The broadcast writes `contracts/deployments/84532.json`. Commit that file: the hosted app is built
+from it. Then build the app:
+
+```bash
+cd web && VITE_CHAIN_ID=84532 npm run build
+```
+
+and host `web/dist` as a static site. Visitors connect a browser wallet, which the app switches to
+Base Sepolia. They need a little Base Sepolia ETH for gas; mock USDC comes from **Get 10,000
+USDC** in the demo controls, which are shown on testnet as on the local demo.
+
+Things that behave differently from the local demo:
+
+- **Shared prices.** Anyone can move the mock prices, and everyone sees the result.
+- **Activity history.** The public RPC lets one `eth_getLogs` call cover only 200 blocks (about
+  6.7 minutes), so the app reads the last 100 windows (about 11 hours) when a basket page opens
+  and then follows new blocks. Older history shows on the block explorer. With a provider RPC that
+  allows wider ranges, set `VITE_RPC_URL` and `VITE_LOG_RANGE` (blocks per call, `0` for no
+  limit) to load more.
+- **Staleness.** The registry accepts mock prices up to a year old, so the demo keeps working
+  without anyone updating the feeds.
+
 State clearly in any submission that the stocks and prices are simulated.
 
 ## Adding a stock

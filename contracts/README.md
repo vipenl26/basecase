@@ -14,6 +14,8 @@ Solidity contracts for Basecase, built with [Foundry](https://getfoundry.sh).
 | `test/SlipstreamAdapter.fork.t.sol` | Adapter fork tests on ordinary tokens (need `--fork-url` or `BASE_RPC_URL`) |
 | `test/StockPools.fork.t.sol` | The whole protocol against the real stock pools (need `--fork-url`) |
 | `script/DeployLocal.s.sol` | Full local demo deployment on Anvil |
+| `script/DeployTestnet.s.sol` | The same mock demo on Base Sepolia, from one funded key |
+| `script/MockDeployment.sol` | Setup shared by the two mock deployments |
 | `script/DeployBase.s.sol` | Base mainnet deployment. Read `../docs/DEPLOYMENT.md` first |
 | `config/base-mainnet.json` | Verified mainnet addresses: USDC, router, stock tokens, feeds and pools |
 | `deployments/` | Addresses written by the deploy scripts, one file per chain ID |

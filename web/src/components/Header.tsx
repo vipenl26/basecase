@@ -23,7 +23,7 @@ export function Header() {
       </nav>
       <div className="wallet">
         <span className="chain-pill" title={`Chain ID ${chain.id}`}>
-          {deployment.local ? 'Local demo' : chain.name}
+          {deployment.local ? 'Local demo' : deployment.mock ? `${chain.name} · mock stocks` : chain.name}
         </span>
         {wallet.account ? (
           <button className="btn ghost" onClick={() => setOpen((o) => !o)}>

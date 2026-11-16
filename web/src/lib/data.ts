@@ -268,15 +268,60 @@ export type Activity = {
 
 const ACTIVITY_EVENTS = ['Deposited', 'Redeemed', 'RedeemedInKind', 'Rebalanced', 'TradeExecuted', 'CreatorFeesClaimed'] as const;
 
-/** The basket's full public history, newest first, read from its event logs. */
-export async function fetchActivity(vault: Address, limit = 40): Promise<Activity[]> {
-  const logs = await publicClient.getContractEvents({
-    address: vault,
-    abi: basketVaultAbi,
-    fromBlock: BigInt(deployment.deployBlock),
-    toBlock: 'latest',
-  });
-  const wanted = logs
+// Public RPCs cap how many blocks one eth_getLogs call may span (sepolia.base.org: 200). With a
+// cap set, logs are read in windows of that size: once for recent history (at most
+// MAX_BACKFILL_WINDOWS windows back), then only the new blocks on each refresh. Set
+// VITE_LOG_RANGE to your provider's limit, or 0 for no limit (the default on the local chain).
+const LOG_RANGE = BigInt(import.meta.env.VITE_LOG_RANGE ?? (deployment.local ? 0 : 200));
+const MAX_BACKFILL_WINDOWS = 100n;
+const LOG_CONCURRENCY = 5;
+
+type VaultLog = Awaited<ReturnType<typeof readVaultLogs>>[number];
+/** Logs already read per vault, covering blocks [from, to]. */
+const scanned = new Map<Address, { from: bigint; to: bigint; logs: VaultLog[] }>();
+
+function readVaultLogs(vault: Address, fromBlock: bigint, toBlock: bigint) {
+  return publicClient.getContractEvents({ address: vault, abi: basketVaultAbi, fromBlock, toBlock });
+}
+
+async function logsBetween(vault: Address, from: bigint, to: bigint): Promise<VaultLog[]> {
+  if (from > to) return [];
+  if (LOG_RANGE === 0n) return readVaultLogs(vault, from, to);
+  const windows: [bigint, bigint][] = [];
+  for (let start = from; start <= to; start += LOG_RANGE) {
+    const end = start + LOG_RANGE - 1n;
+    windows.push([start, end < to ? end : to]);
+  }
+  const out: VaultLog[] = [];
+  for (let i = 0; i < windows.length; i += LOG_CONCURRENCY) {
+    const batch = await Promise.all(windows.slice(i, i + LOG_CONCURRENCY).map(([a, b]) => readVaultLogs(vault, a, b)));
+    for (const logs of batch) out.push(...logs);
+  }
+  return out;
+}
+
+export type ActivityPage = {
+  items: Activity[];
+  /** set when history before this block was not read (the RPC's log range cap) */
+  partialFrom?: bigint;
+};
+
+/** The basket's public history, newest first, read from its event logs. */
+export async function fetchActivity(vault: Address, limit = 40): Promise<ActivityPage> {
+  const latest = await publicClient.getBlockNumber();
+  const deployBlock = BigInt(deployment.deployBlock);
+  let scan = scanned.get(vault);
+  if (!scan) {
+    const earliest = LOG_RANGE === 0n ? deployBlock : latest - LOG_RANGE * MAX_BACKFILL_WINDOWS + 1n;
+    const from = earliest > deployBlock ? earliest : deployBlock;
+    scan = { from, to: latest, logs: await logsBetween(vault, from, latest) };
+    scanned.set(vault, scan);
+  } else if (latest > scan.to) {
+    scan.logs.push(...(await logsBetween(vault, scan.to + 1n, latest)));
+    scan.to = latest;
+  }
+
+  const wanted = scan.logs
     .filter((l) => (ACTIVITY_EVENTS as readonly string[]).includes(l.eventName))
     .sort((a, b) => (a.blockNumber === b.blockNumber ? b.logIndex - a.logIndex : Number(b.blockNumber - a.blockNumber)))
     .slice(0, limit);
@@ -289,14 +334,17 @@ export async function fetchActivity(vault: Address, limit = 40): Promise<Activit
       stamps.set(blockNumber, Number(block.timestamp));
     }),
   );
-  return wanted.map((l) => ({
-    kind: l.eventName as Activity['kind'],
-    blockNumber: l.blockNumber,
-    logIndex: l.logIndex,
-    txHash: l.transactionHash,
-    timestamp: stamps.get(l.blockNumber) ?? 0,
-    args: l.args,
-  }));
+  return {
+    items: wanted.map((l) => ({
+      kind: l.eventName as Activity['kind'],
+      blockNumber: l.blockNumber,
+      logIndex: l.logIndex,
+      txHash: l.transactionHash,
+      timestamp: stamps.get(l.blockNumber) ?? 0,
+      args: l.args,
+    })),
+    partialFrom: scan.from > deployBlock ? scan.from : undefined,
+  };
 }
 
 export function useActivity(vault: Address | undefined) {

@@ -124,6 +124,7 @@ Optional, in `web/.env.local` (see [web/.env.example](../web/.env.example)):
 |---|---|---|
 | `VITE_CHAIN_ID` | `31337` | Which `src/deployments/<id>.json` to use |
 | `VITE_RPC_URL` | `http://127.0.0.1:8546` locally, the chain's public RPC otherwise | JSON-RPC endpoint |
+| `VITE_LOG_RANGE` | `0` (no limit) locally, `200` otherwise | Most blocks one `eth_getLogs` call may span; the activity feed reads in windows of this size |
 
 `npm run dev` and `npm run build` first run `npm run sync`, which regenerates `src/abi/index.ts`
 from `contracts/out` and copies `contracts/deployments/*.json`. Run `forge build` (or any deploy

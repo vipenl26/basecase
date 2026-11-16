@@ -70,8 +70,9 @@ Say clearly in the video that the demo uses simulated stocks and prices on a loc
 
 ## Before submitting
 
-- [ ] Decide: testnet deployment with mocks, or mainnet with real stocks (see
-      [DEPLOYMENT.md](DEPLOYMENT.md) for what mainnet still needs)
+- [x] Decide: testnet deployment with mocks, or mainnet with real stocks. Decided on 16 November
+      2026: Base Sepolia with mocks
+- [ ] Deploy to Base Sepolia and host the app (see [DEPLOYMENT.md](DEPLOYMENT.md#testnet-base-sepolia-mock-stocks))
 - [ ] Apply through the campaign's application form if not already done
 - [x] Find which pools hold stock liquidity (Aerodrome Slipstream; see [BASE-INTEGRATION.md](BASE-INTEGRATION.md))
 - [ ] Re-run `npm run simulate:base` and the fork suite close to the deadline

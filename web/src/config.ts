@@ -3,14 +3,18 @@
 // Addresses come from src/deployments/<chainId>.json, which scripts/sync-contracts.mjs copies
 // from the Foundry project after a deploy. Two optional env vars (put them in web/.env.local):
 //   VITE_CHAIN_ID  chain to use (default 31337, the local Anvil demo)
-//   VITE_RPC_URL   JSON-RPC endpoint (default: local Anvil on :8546, or Base's public RPC)
+//   VITE_RPC_URL   JSON-RPC endpoint (default: local Anvil on :8546, or the chain's public RPC)
+//   VITE_LOG_RANGE most blocks one eth_getLogs call may span (default 200 off the local chain,
+//                  the public Base RPCs' limit; 0 means no limit)
 import { defineChain, type Address, type Chain } from 'viem';
 import { base, baseSepolia } from 'viem/chains';
 
 export type Deployment = {
   chainId: number;
-  /** true for the Anvil demo: enables the built-in test wallets and the price-mover panel */
+  /** true for the Anvil demo: enables the built-in test wallets */
   local: boolean;
+  /** mock stocks, USDC and price feeds (local demo and testnet): enables the demo controls */
+  mock?: boolean;
   /** block the factory was deployed in; event queries start here */
   deployBlock: number;
   factory: Address;
