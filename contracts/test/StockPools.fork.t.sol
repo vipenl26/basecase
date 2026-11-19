@@ -71,7 +71,9 @@ contract StockPoolsForkTest is Test {
         factory = new BasketFactory(address(this), address(oracle), address(adapter), treasury, 1000, 100, 1 days);
 
         vm.prank(creator);
-        vault = BasketVault(factory.createBasket("All Ten", "TEN", "Equal weight, every stock.", tokens, weights, 1000));
+        vault = BasketVault(
+            factory.createBasket("All Ten", "TEN", "Equal weight, every stock.", tokens, weights, 1000, 50)
+        );
 
         deal(usdc, investor, 100_000e6);
         vm.prank(investor);
@@ -143,7 +145,8 @@ contract StockPoolsForkTest is Test {
         uint256 buyBefore = IERC20(buy).balanceOf(address(vault));
 
         BasketVault.Trade[] memory trades = new BasketVault.Trade[](1);
-        trades[0] = BasketVault.Trade({tokenIn: sell, tokenOut: buy, amountIn: type(uint256).max, minAmountOut: 0, data: ""});
+        trades[0] =
+            BasketVault.Trade({tokenIn: sell, tokenOut: buy, amountIn: type(uint256).max, minAmountOut: 0, data: ""});
         vm.prank(creator);
         try vault.rebalance(trades) {
             assertEq(IERC20(sell).balanceOf(address(vault)), 0, "sold the whole holding");

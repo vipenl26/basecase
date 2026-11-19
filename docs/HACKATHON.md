@@ -55,14 +55,18 @@ default.
 
 The local demo is built to be filmed. Run `./scripts/dev.sh` and:
 
-1. **Explore.** Three baskets, each showing composition, return and profit share.
-2. **Open "AI Compute Leaders".** Show the per-share recipe and the fixed terms.
+1. **Explore.** Three baskets, each showing composition, return, fees and the creator's own
+   money in it. "Consumer Core + Cash" keeps 20% in USDC and charges 1% a year with no profit
+   share; "High Beta Frontier" charges only a profit share.
+2. **Open "AI Compute Leaders".** Show the per-share recipe, the fees (0.5% a year plus 10% of
+   profit) and the creator's own $1,000 stake.
 3. **Invest 1,000 USDC as Bob.** Point out the refund of unspent USDC and the cost basis.
 4. **Demo controls: all prices +10%.** The position shows a profit and the creator's share if
    Bob exits.
 5. **Redeem half.** Pause on the breakdown: value, cost, profit, creator's 10% of profit.
-6. **Switch to Creator.** Claim the fee. Rebalance from 40/30/30 to 20/30/50 and show the trades
-   in the activity log.
+6. **Switch to Creator.** Claim the fee. Announce a holding-fee rise and show the 7-day notice
+   investors now see. Rebalance from 40/30/30 to 20/30/50 and show the trades in the activity
+   log.
 7. **Prices −20%, redeem as Bob.** No profit, so no fee. This is the key moment.
 8. **Create a basket** in under thirty seconds.
 

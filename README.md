@@ -1,8 +1,10 @@
 # Basecase
 
 Stock baskets on Base. A creator assembles a basket of tokenized stocks, anyone can buy the whole
-basket in one transaction, every holding and trade is visible on-chain, and the creator is paid
-only a share of the profit investors actually take home.
+basket in one transaction, and every holding, trade and fee is visible on-chain. It works like an
+ETF run by a fund manager, except everything is in the open: what the basket holds, how much
+cash it keeps in USDC, what the creator charges, and how much of their own money the creator has
+put in.
 
 Think of it as [smallcase](https://www.smallcase.com) rebuilt on top of the Coinbase tokenized
 stocks that launched on Base, and aimed at the "Programmable Stock Markets" track of
@@ -18,21 +20,25 @@ stocks that launched on Base, and aimed at the "Programmable Stock Markets" trac
 ## How it works, in one minute
 
 1. **A creator launches a basket.** They pick tokens and weights (say 40% NVDA, 30% MSFT, 30%
-   GOOGL) and a profit share (0 to 20%). The basket starts at $100 per share, and the weights are
+   GOOGL, or keep part of it as USDC cash) and their fees: a yearly holding fee (0 to 2%) and/or a
+   share of investors' profit (0 to 20%). The basket starts at $100 per share, and the weights are
    frozen into a per-share recipe: exactly how much of each token backs one share.
 2. **An investor buys shares with USDC.** The basket's vault buys exactly the recipe for those
    shares on a DEX and refunds any USDC it did not need. The investor receives basket shares,
    which are ordinary ERC-20 tokens.
-3. **The vault remembers what each investor paid.** That is their cost basis.
-4. **When an investor sells,** the vault sells the backing, and if they made a profit, the
-   creator's share comes out of the profit only:
+3. **While investors hold, the holding fee accrues.** A small slice of the basket's holdings, pro
+   rata over time, goes to the creator. The creator can change the rate whenever they like, up to
+   2% a year: cuts apply at once, rises only after 7 days' notice shown on the basket page.
+4. **When an investor sells,** the shares are burned, the vault sells the backing, and if the
+   basket charges a profit share and they made a profit, the creator's share comes out of the
+   profit only:
 
    ```
    profit = what you got back - what you paid      (zero if you lost money)
    fee    = profit x creator's profit share
    ```
 
-   No management fee, no entry fee, no exit fee. Redeem at a loss and the creator earns nothing.
+   No entry fee and no exit fee. Redeem at a loss and the creator earns no profit share.
 5. **The creator can rebalance,** but only by trading inside the vault, only into supported
    tokens, and only at prices within 1% of the Chainlink oracle. They can never withdraw
    investors' assets.
@@ -102,8 +108,9 @@ A good first tour:
 cd contracts && forge test
 ```
 
-27 unit and fuzz tests cover creation, deposits, redemptions, the fee, cost-basis transfers,
-in-kind redemption, rebalancing guard rails and a solvency invariant.
+35 unit and fuzz tests cover creation, deposits, redemptions, the profit share, the holding fee
+(including fee changes and the 7-day notice on rises), cost-basis transfers, in-kind redemption,
+rebalancing guard rails and solvency invariants.
 
 Against the real thing, on a fork of Base mainnet:
 

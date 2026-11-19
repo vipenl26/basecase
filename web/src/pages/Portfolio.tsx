@@ -3,7 +3,7 @@ import { useQueries } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Card, Empty, Stat, toneOf } from '../components/ui';
 import { fetchPosition, useBaskets } from '../lib/data';
-import { amount, bps, pct, SHARE_DECIMALS, usd } from '../lib/format';
+import { amount, feeSummary, pct, SHARE_DECIMALS, usd } from '../lib/format';
 import { useWallet } from '../lib/wallet';
 
 export function Portfolio() {
@@ -93,7 +93,7 @@ export function Portfolio() {
                 <th>Basket</th>
                 <th className="num">Share price</th>
                 <th className="num">Invested by others and you</th>
-                <th className="num">Profit share</th>
+                <th className="num">Fees</th>
                 <th className="num">Earned to date</th>
                 <th />
               </tr>
@@ -104,7 +104,7 @@ export function Portfolio() {
                   <td><Link to={`/basket/${b.address}`}><strong>{b.name}</strong></Link></td>
                   <td className="num">{usd(b.navPerShare)}</td>
                   <td className="num">{usd(b.totalValue)}</td>
-                  <td className="num">{bps(b.performanceFeeBps)}</td>
+                  <td className="num">{feeSummary(b.managementFeeBps, b.performanceFeeBps)}</td>
                   <td className="num">{usd(b.lifetimeCreatorFees)}</td>
                   <td className="num"><Link to={`/basket/${b.address}`} className="chip">Manage</Link></td>
                 </tr>

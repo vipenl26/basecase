@@ -28,7 +28,7 @@ web/
     components/
       Header.tsx               navigation and wallet menu
       InvestPanel.tsx          invest and redeem
-      ManagePanel.tsx          creator: claim fees, rebalance
+      ManagePanel.tsx          creator: claim fees, set the holding fee, rebalance
       ActivityFeed.tsx         a basket's event history
       DevPanel.tsx             demo-only price controls
       ui.tsx                   small shared pieces (cards, stats, weight bar, token icon)
@@ -43,9 +43,9 @@ web/
 
 | Page | Shows | Actions |
 |---|---|---|
-| Explore | Every basket: return since launch, composition, share price, amount invested, profit share | Open a basket |
+| Explore | Every basket: return since launch, composition, share price, amount invested, fees, the creator's own money in it | Open a basket |
 | Basket | The per-share recipe, live prices, fixed terms, fees paid to date, full activity log, your position | Invest, redeem (cash or in kind); if you are the creator: claim fees, rebalance |
-| Create | Form for name, symbol, thesis, tokens, weights and profit share, with a live per-share preview | Launch a basket |
+| Create | Form for name, symbol, thesis, tokens, weights, holding fee and profit share, with a live per-share preview | Launch a basket |
 | Portfolio | Your holdings with cost, value, profit and the creator's share if you exit; baskets you created and what they have earned | Jump to a basket |
 
 ## How data flows

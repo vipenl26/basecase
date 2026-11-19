@@ -126,7 +126,8 @@ call('createBasket', factory, Factory.abi, 'createBasket', [
   'Equal-weight basket used by the mainnet dry run.',
   tokens,
   weights,
-  1000,
+  1000, // 10% of realised profit
+  50, // 0.5% a year holding fee
 ]);
 // A contract's first CREATE uses nonce 1.
 const vault = getContractAddress({ from: factory, nonce: 1n });

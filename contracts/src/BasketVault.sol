@@ -42,9 +42,19 @@ interface IBasketFactoryView {
 ///          fee    = profit * performanceFeeBps / 10_000
 ///      A fixed slice of that fee (`protocolFeeShareBps`) goes to the protocol treasury. Fees are
 ///      accrued inside the vault and claimed later (pull payments), so a problem with the
-///      creator's address can never block a redemption. There is no management fee, no entry
-///      fee and no exit fee. Cost basis travels with shares when they are transferred, so
-///      moving shares to another wallet does not reset or dodge the fee.
+///      creator's address can never block a redemption. There is no entry fee and no exit fee.
+///      Cost basis travels with shares when they are transferred, so moving shares to another
+///      wallet does not reset or dodge the fee.
+///
+///      Holding fee. The creator may also charge an annual fee on everything the basket holds,
+///      like an ETF's expense ratio, and may change it at any time within MAX_MANAGEMENT_FEE_BPS.
+///      A cut applies at once; a rise only takes effect FEE_INCREASE_DELAY after it is announced,
+///      so holders can see it coming and leave first. The fee is taken in kind: a time-pro-rata
+///      slice of every holding moves into the accrued fees (split with the protocol like the
+///      profit share) and the per-share recipe shrinks to match:
+///          fraction = managementFeeBps * elapsed / (10_000 * 365 days)
+///      It accrues at most once per MIN_FEE_ACCRUAL_INTERVAL, before every deposit, redemption
+///      and rebalance, so a new investor never pays for time before they joined.
 ///
 ///      Rebalancing. Only the creator can trade the vault's holdings, only into tokens the
 ///      oracle registry supports, only through the protocol's swap adapter, and every trade must
@@ -68,6 +78,7 @@ contract BasketVault is ERC20, ReentrancyGuard {
         address[] tokens;
         uint256[] unitsPerShare;
         uint16 performanceFeeBps;
+        uint16 managementFeeBps;
         uint16 protocolFeeShareBps;
         uint16 rebalanceSlippageBps;
         uint32 rebalanceCooldown;
@@ -90,6 +101,15 @@ contract BasketVault is ERC20, ReentrancyGuard {
     uint256 public constant SHARE_UNIT = 1e18;
     /// @notice Upper bound on basket size. Keeps deposit and redeem gas bounded.
     uint256 public constant MAX_TOKENS = 12;
+    /// @notice Hard cap on the annual holding fee (2% a year).
+    uint16 public constant MAX_MANAGEMENT_FEE_BPS = 200;
+    /// @notice Notice period before a holding-fee rise takes effect.
+    uint256 public constant FEE_INCREASE_DELAY = 7 days;
+    /// @notice The holding fee is charged at most this often. Keeps rounding from erasing the fee
+    ///         on busy baskets; a holder entering or leaving inside one interval gains or loses
+    ///         at most an hour of fee.
+    uint256 public constant MIN_FEE_ACCRUAL_INTERVAL = 1 hours;
+    uint256 public constant YEAR = 365 days;
 
     address public immutable factory;
     /// @notice The currency investors pay and are paid in (USDC).
@@ -140,6 +160,14 @@ contract BasketVault is ERC20, ReentrancyGuard {
     uint64 public lastRebalanceAt;
     uint32 public rebalanceCount;
 
+    /// @notice Annual holding fee in force, in basis points of the basket's holdings.
+    uint16 public managementFeeBps;
+    /// @notice An announced rise, and when it takes effect (0 when none is pending).
+    uint16 public pendingManagementFeeBps;
+    uint64 public pendingManagementFeeAt;
+    /// @notice When the holding fee was last charged.
+    uint64 public lastFeeAccrual;
+
     // ------------------------------------------------------------------------------------------
     // Events
     // ------------------------------------------------------------------------------------------
@@ -182,6 +210,11 @@ contract BasketVault is ERC20, ReentrancyGuard {
     event Rebalanced(uint256 indexed rebalanceId, address[] tokens, uint256[] unitsPerShare);
     event CreatorFeesClaimed(address indexed creator, address indexed token, uint256 amount);
     event ProtocolFeesClaimed(address indexed treasury, address indexed token, uint256 amount);
+    /// @param fraction share of every holding taken, 1e18 = 100%
+    /// @param value oracle value of what was taken, in base-asset units
+    event ManagementFeeCharged(uint256 fraction, uint256 value, uint256 creatorValue, uint256 protocolValue);
+    event ManagementFeeChangeScheduled(uint16 currentBps, uint16 newBps, uint256 effectiveAt);
+    event ManagementFeeChanged(uint16 previousBps, uint16 newBps);
     event CreatorTransferStarted(address indexed creator, address indexed pendingCreator);
     event CreatorTransferred(address indexed previousCreator, address indexed newCreator);
 
@@ -207,6 +240,7 @@ contract BasketVault is ERC20, ReentrancyGuard {
     error TradeBelowMinimum(uint256 amountOut, uint256 minAmountOut);
     error OracleSlippageExceeded(uint256 oracleValueIn, uint256 oracleValueOut);
     error TooManyTokens();
+    error FeeTooHigh();
 
     modifier onlyCreator() {
         if (msg.sender != creator) revert NotCreator();
@@ -226,6 +260,10 @@ contract BasketVault is ERC20, ReentrancyGuard {
         baseAsset = IERC20(p.baseAsset);
         oracle = OracleRegistry(p.oracle);
         performanceFeeBps = p.performanceFeeBps;
+        if (p.managementFeeBps > MAX_MANAGEMENT_FEE_BPS) revert FeeTooHigh();
+        managementFeeBps = p.managementFeeBps;
+        lastFeeAccrual = uint64(block.timestamp);
+        emit ManagementFeeChanged(0, p.managementFeeBps);
         protocolFeeShareBps = p.protocolFeeShareBps;
         rebalanceSlippageBps = p.rebalanceSlippageBps;
         rebalanceCooldown = p.rebalanceCooldown;
@@ -264,6 +302,7 @@ contract BasketVault is ERC20, ReentrancyGuard {
     {
         if (shares == 0) revert ZeroShares();
         if (receiver == address(0)) revert ZeroAddress();
+        _accrueManagementFee();
         uint256 n = _tokens.length;
         if (swapData.length != 0 && swapData.length != n) revert SwapDataLengthMismatch();
 
@@ -286,9 +325,10 @@ contract BasketVault is ERC20, ReentrancyGuard {
             uint256 budget = base.balanceOf(address(this)) - baseBefore;
             uint256 tokenBefore = IERC20(token).balanceOf(address(this));
             base.forceApprove(adapter, budget);
-            ISwapAdapter(adapter).swapExactOut(
-                address(base), token, need, budget, address(this), swapData.length == 0 ? bytes("") : swapData[i]
-            );
+            ISwapAdapter(adapter)
+                .swapExactOut(
+                    address(base), token, need, budget, address(this), swapData.length == 0 ? bytes("") : swapData[i]
+                );
             // Never trust the adapter: check what actually arrived.
             if (IERC20(token).balanceOf(address(this)) - tokenBefore < need) revert ShortDelivery(token);
         }
@@ -324,6 +364,7 @@ contract BasketVault is ERC20, ReentrancyGuard {
         returns (uint256 baseOut, uint256 fee)
     {
         if (receiver == address(0)) revert ZeroAddress();
+        _accrueManagementFee();
         uint256 n = _tokens.length;
         if (swapData.length != 0 && swapData.length != n) revert SwapDataLengthMismatch();
 
@@ -343,9 +384,10 @@ contract BasketVault is ERC20, ReentrancyGuard {
             uint256 baseBefore = base.balanceOf(address(this));
             IERC20(token).forceApprove(adapter, amount);
             // No per-leg minimum: the investor's protection is `minBaseOut` on the total.
-            ISwapAdapter(adapter).swapExactIn(
-                token, address(base), amount, 0, address(this), swapData.length == 0 ? bytes("") : swapData[i]
-            );
+            ISwapAdapter(adapter)
+                .swapExactIn(
+                    token, address(base), amount, 0, address(this), swapData.length == 0 ? bytes("") : swapData[i]
+                );
             IERC20(token).forceApprove(adapter, 0);
             gross += base.balanceOf(address(this)) - baseBefore;
         }
@@ -380,6 +422,7 @@ contract BasketVault is ERC20, ReentrancyGuard {
         returns (address[] memory tokens, uint256[] memory amounts)
     {
         if (receiver == address(0)) revert ZeroAddress();
+        _accrueManagementFee();
         uint256 basisRedeemed = _burnWithBasis(msg.sender, shares);
 
         tokens = _tokens;
@@ -426,6 +469,7 @@ contract BasketVault is ERC20, ReentrancyGuard {
     ///      Afterwards the per-share recipe is recomputed from what the vault actually holds.
     ///      To route A -> B, sell A for USDC and then buy B with that USDC in the same call.
     function rebalance(Trade[] calldata trades) external onlyCreator nonReentrant {
+        _accrueManagementFee();
         uint256 supply = totalSupply();
         if (supply == 0) revert NoSupply();
         if (lastRebalanceAt != 0 && block.timestamp < uint256(lastRebalanceAt) + rebalanceCooldown) {
@@ -499,8 +543,33 @@ contract BasketVault is ERC20, ReentrancyGuard {
     // Fees and creator role
     // ------------------------------------------------------------------------------------------
 
+    /// @notice Set the annual holding fee. A cut (or no change) applies at once and cancels any
+    ///         announced rise. A rise is announced now and takes effect after FEE_INCREASE_DELAY.
+    function setManagementFee(uint16 newBps) external onlyCreator nonReentrant {
+        if (newBps > MAX_MANAGEMENT_FEE_BPS) revert FeeTooHigh();
+        _accrueManagementFee();
+        if (newBps <= managementFeeBps) {
+            emit ManagementFeeChanged(managementFeeBps, newBps);
+            managementFeeBps = newBps;
+            pendingManagementFeeBps = 0;
+            pendingManagementFeeAt = 0;
+        } else {
+            uint256 effectiveAt = block.timestamp + FEE_INCREASE_DELAY;
+            pendingManagementFeeBps = newBps;
+            pendingManagementFeeAt = uint64(effectiveAt);
+            emit ManagementFeeChangeScheduled(managementFeeBps, newBps, effectiveAt);
+        }
+    }
+
+    /// @notice Charge the holding fee owed so far. Anyone may call it; it also runs before every
+    ///         deposit, redemption, rebalance and fee claim.
+    function accrueManagementFee() external nonReentrant {
+        _accrueManagementFee();
+    }
+
     /// @notice Pay the creator's accrued fees for the given tokens. Anyone may call it.
     function claimCreatorFees(address[] calldata tokens) external nonReentrant {
+        _accrueManagementFee();
         address to = creator;
         for (uint256 i; i < tokens.length; ++i) {
             uint256 amount = accruedCreatorFees[tokens[i]];
@@ -513,6 +582,7 @@ contract BasketVault is ERC20, ReentrancyGuard {
 
     /// @notice Pay the protocol's accrued fees for the given tokens to the treasury. Anyone may call it.
     function claimProtocolFees(address[] calldata tokens) external nonReentrant {
+        _accrueManagementFee();
         address to = IBasketFactoryView(factory).treasury();
         for (uint256 i; i < tokens.length; ++i) {
             uint256 amount = accruedProtocolFees[tokens[i]];
@@ -618,9 +688,89 @@ contract BasketVault is ERC20, ReentrancyGuard {
         feeIfExited = creatorFee + protocolFee;
     }
 
+    /// @notice The holding-fee terms, for display.
+    /// @return currentBps annual fee in force now (an announced rise counts once its time has come)
+    /// @return pendingBps announced rise, 0 if none is waiting
+    /// @return pendingAt when the announced rise takes effect, 0 if none is waiting
+    /// @return accruedFraction share of every holding (1e18 = 100%) that the next accrual will take
+    function managementFeeInfo()
+        external
+        view
+        returns (uint16 currentBps, uint16 pendingBps, uint64 pendingAt, uint256 accruedFraction)
+    {
+        (uint256 fraction, uint16 rateNow, bool switched) = _pendingFeeFraction();
+        currentBps = rateNow;
+        if (!switched && pendingManagementFeeAt != 0) {
+            pendingBps = pendingManagementFeeBps;
+            pendingAt = pendingManagementFeeAt;
+        }
+        accruedFraction = totalSupply() == 0 ? 0 : fraction;
+    }
+
     // ------------------------------------------------------------------------------------------
     // Internals
     // ------------------------------------------------------------------------------------------
+
+    /// @dev Fraction of holdings (1e18 = 100%) owed since the last accrual, the rate in force
+    ///      now, and whether an announced rise has come into force since then.
+    function _pendingFeeFraction() private view returns (uint256 fraction, uint16 rateNow, bool switched) {
+        uint256 last = lastFeeAccrual;
+        uint256 rate = managementFeeBps;
+        uint256 at = pendingManagementFeeAt;
+        rateNow = managementFeeBps;
+        uint256 weighted; // bps * seconds
+        if (at != 0 && block.timestamp >= at) {
+            // Old rate until the rise took effect, new rate since.
+            uint256 switchAt = at > last ? at : last;
+            weighted = rate * (switchAt - last) + uint256(pendingManagementFeeBps) * (block.timestamp - switchAt);
+            rateNow = pendingManagementFeeBps;
+            switched = true;
+        } else {
+            weighted = rate * (block.timestamp - last);
+        }
+        fraction = Math.mulDiv(weighted, SHARE_UNIT, BPS * YEAR);
+    }
+
+    /// @dev Moves the holding fee owed since the last accrual out of the backing and into the
+    ///      accrued fees, then shrinks the recipe to what is left.
+    function _accrueManagementFee() private {
+        if (block.timestamp < uint256(lastFeeAccrual) + MIN_FEE_ACCRUAL_INTERVAL) return;
+        (uint256 fraction, uint16 rateNow, bool switched) = _pendingFeeFraction();
+        if (switched) {
+            emit ManagementFeeChanged(managementFeeBps, rateNow);
+            managementFeeBps = rateNow;
+            pendingManagementFeeBps = 0;
+            pendingManagementFeeAt = 0;
+        }
+        lastFeeAccrual = uint64(block.timestamp);
+
+        uint256 supply = totalSupply();
+        if (supply == 0 || fraction == 0) return;
+
+        uint256 n = _tokens.length;
+        uint256 creatorValue;
+        uint256 protocolValue;
+        for (uint256 i; i < n; ++i) {
+            address token = _tokens[i];
+            // Charge on the backing that shares are owed, not on rounding dust.
+            uint256 backing = Math.mulDiv(unitsPerShare[token], supply, SHARE_UNIT);
+            uint256 fee = Math.mulDiv(backing, fraction, SHARE_UNIT);
+            if (fee != 0) {
+                uint256 toProtocol = fee * protocolFeeShareBps / BPS;
+                accruedProtocolFees[token] += toProtocol;
+                accruedCreatorFees[token] += fee - toProtocol;
+                uint256 value = oracle.quote(token, fee);
+                uint256 protocolPart = value * protocolFeeShareBps / BPS;
+                protocolValue += protocolPart;
+                creatorValue += value - protocolPart;
+            }
+            // Recompute from what is really left, rounding down, so the solvency invariant holds.
+            unitsPerShare[token] = Math.mulDiv(_freeBalance(token), SHARE_UNIT, supply);
+        }
+        lifetimeCreatorFees += creatorValue;
+        lifetimeProtocolFees += protocolValue;
+        emit ManagementFeeCharged(fraction, creatorValue + protocolValue, creatorValue, protocolValue);
+    }
 
     /// @dev Balance that backs shares: what the vault holds minus fees waiting to be claimed.
     function _freeBalance(address token) private view returns (uint256) {

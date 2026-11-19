@@ -70,7 +70,7 @@ should be a multisig with a timelock; today it is whatever address deploys.
 | Creator's address blocking redemptions | Fees are set aside and claimed separately, never pushed during a redemption |
 | Accrued fees being traded away or double-counted | Fees are excluded from the backing balance used for rebalancing and the recipe |
 | Rounding used to extract value | Buys round up, releases round down; dust stays with holders |
-| Fee or terms changed after investing | All terms are immutable per vault |
+| Fee or terms changed after investing | All terms are fixed per vault except the holding fee, which the creator can change within a 2% a year cap; a rise takes effect only 7 days after it is announced, so holders can exit at the old rate |
 | DEX or adapter failure trapping investors | `redeemInKind` needs no swaps |
 | Creator role sent to a wrong address | Two-step transfer |
 

@@ -115,6 +115,7 @@ function Invest({ basket, slippage }: { basket: Basket; slippage: number }) {
       <p className="muted small">
         The vault buys the exact basket for your shares and refunds any unspent USDC in the same
         transaction. No entry fee.
+        {basket.managementFeeBps > 0 && ` While you hold, a ${bps(basket.managementFeeBps)} a year holding fee is taken from the basket's holdings.`}
       </p>
       <button className="btn wide" disabled={busy || !budget || shares === 0n || tooMuch} onClick={invest}>
         {tooMuch ? 'Insufficient USDC' : 'Invest'}
@@ -185,7 +186,10 @@ function Redeem({ basket, slippage }: { basket: Basket; slippage: number }) {
         <span>Withdraw the underlying tokens instead of USDC (no swaps)</span>
       </label>
       <p className="muted small">
-        The fee is charged only on realised profit. If you redeem at a loss, the creator earns nothing.
+        {basket.performanceFeeBps > 0
+          ? 'The profit share is charged only on realised profit. If you redeem at a loss, the creator earns nothing from it.'
+          : 'This basket charges no profit share.'}
+        {basket.managementFeeBps > 0 && ' The holding fee is already reflected in the value above.'}
       </p>
       <button className="btn wide" disabled={busy || !valid} onClick={redeem}>
         {shares !== null && shares > held ? 'More than you hold' : 'Redeem'}

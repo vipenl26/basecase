@@ -54,5 +54,9 @@ export const rpcUrl: string = import.meta.env.VITE_RPC_URL ?? chain.rpcUrls.defa
 export const INITIAL_SHARE_PRICE = 100;
 /** BasketFactory.MAX_PERFORMANCE_FEE_BPS */
 export const MAX_PERFORMANCE_FEE_BPS = 2000;
+/** BasketVault.MAX_MANAGEMENT_FEE_BPS (annual holding fee cap) */
+export const MAX_MANAGEMENT_FEE_BPS = 200;
+/** BasketVault.FEE_INCREASE_DELAY, seconds */
+export const FEE_INCREASE_DELAY = 7 * 24 * 3600;
 /** BasketVault.MAX_TOKENS */
 export const MAX_TOKENS = 12;

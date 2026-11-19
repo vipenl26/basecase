@@ -96,7 +96,7 @@ contract BasketVaultTest is Test {
         weights[0] = 5_000;
         weights[1] = 5_000;
         vm.prank(creator);
-        return BasketVault(factory.createBasket("Big Tech", "BIGT", "Two megacaps", tokens, weights, feeBps));
+        return BasketVault(factory.createBasket("Big Tech", "BIGT", "Two megacaps", tokens, weights, feeBps, 0));
     }
 
     function _setPrices(int256 nvdaPrice, int256 aaplPrice) internal {
@@ -132,20 +132,20 @@ contract BasketVaultTest is Test {
         weights[1] = 4_000;
 
         vm.expectRevert(BasketFactory.InvalidWeights.selector);
-        factory.createBasket("x", "x", "", tokens, weights, 0);
+        factory.createBasket("x", "x", "", tokens, weights, 0, 0);
 
         weights[1] = 5_000;
         vm.expectRevert(BasketFactory.FeeTooHigh.selector);
-        factory.createBasket("x", "x", "", tokens, weights, 2_001);
+        factory.createBasket("x", "x", "", tokens, weights, 2_001, 0);
 
         tokens[1] = address(nvda);
         vm.expectRevert(abi.encodeWithSelector(BasketFactory.DuplicateToken.selector, address(nvda)));
-        factory.createBasket("x", "x", "", tokens, weights, 0);
+        factory.createBasket("x", "x", "", tokens, weights, 0, 0);
 
         MockERC20 unknown = new MockERC20("Unknown", "UNK", 8);
         tokens[1] = address(unknown);
         vm.expectRevert(abi.encodeWithSelector(BasketFactory.UnsupportedToken.selector, address(unknown)));
-        factory.createBasket("x", "x", "", tokens, weights, 0);
+        factory.createBasket("x", "x", "", tokens, weights, 0, 0);
     }
 
     // ------------------------------------------------------------------------------------------
@@ -582,7 +582,7 @@ contract BasketVaultTest is Test {
         weights[0] = 2_000;
         weights[1] = 8_000;
         vm.prank(creator);
-        BasketVault v = BasketVault(factory.createBasket("Tesla + cash", "TSLACASH", "", tokens, weights, 1_000));
+        BasketVault v = BasketVault(factory.createBasket("Tesla + cash", "TSLACASH", "", tokens, weights, 1_000, 0));
         assertEq(v.unitsPerShare(address(usdc)), 20 * USDC);
 
         vm.startPrank(alice);
@@ -684,5 +684,211 @@ contract BasketVaultTest is Test {
             uint256 owed = vault.unitsPerShare(tokens[i]) * supply / SHARE;
             assertGe(IERC20(tokens[i]).balanceOf(address(vault)), owed, "share backing");
         }
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Holding fee (annual, creator-set)
+    // ------------------------------------------------------------------------------------------
+
+    function _createWithHoldingFee(uint16 profitBps, uint16 holdingBps) internal returns (BasketVault v) {
+        address[] memory tokens = new address[](2);
+        tokens[0] = address(nvda);
+        tokens[1] = address(aapl);
+        uint256[] memory weights = new uint256[](2);
+        weights[0] = 5_000;
+        weights[1] = 5_000;
+        vm.prank(creator);
+        v = BasketVault(factory.createBasket("Fund", "FUND", "", tokens, weights, profitBps, holdingBps));
+        vm.prank(alice);
+        usdc.approve(address(v), type(uint256).max);
+        vm.prank(bob);
+        usdc.approve(address(v), type(uint256).max);
+    }
+
+    function _assertFreeBacked(BasketVault v) internal view {
+        address[] memory tokens = v.getTokens();
+        uint256 supply = v.totalSupply();
+        for (uint256 i; i < tokens.length; ++i) {
+            uint256 free = IERC20(tokens[i]).balanceOf(address(v)) - v.accruedCreatorFees(tokens[i])
+                - v.accruedProtocolFees(tokens[i]);
+            assertGe(free, v.unitsPerShare(tokens[i]) * supply / SHARE, "free backing");
+        }
+    }
+
+    function test_holdingFee_takesTheAnnualRateFromHoldings() public {
+        BasketVault v = _createWithHoldingFee(0, 200); // 2% a year, no profit share
+        vm.prank(alice);
+        v.deposit(100 * SHARE, 10_100 * USDC, alice, noData);
+        uint256 nvdaUnits = v.unitsPerShare(address(nvda));
+        uint256 nvdaBacking = IERC20(address(nvda)).balanceOf(address(v));
+
+        vm.warp(block.timestamp + 365 days);
+        (uint16 rate,,, uint256 owed) = v.managementFeeInfo();
+        assertEq(rate, 200);
+        assertEq(owed, 0.02e18);
+        v.accrueManagementFee();
+
+        // 2% of every holding left the backing; the protocol keeps 10% of it.
+        uint256 fee = v.accruedCreatorFees(address(nvda)) + v.accruedProtocolFees(address(nvda));
+        assertApproxEqAbs(fee, nvdaBacking * 2 / 100, 1);
+        assertApproxEqAbs(v.accruedProtocolFees(address(nvda)), fee / 10, 1);
+        assertApproxEqAbs(v.unitsPerShare(address(nvda)), nvdaUnits * 98 / 100, 1);
+        assertApproxEqRel(v.navPerShare(), 98 * USDC, 1e14);
+        assertApproxEqRel(v.lifetimeCreatorFees() + v.lifetimeProtocolFees(), 200 * USDC, 1e14);
+        _assertFreeBacked(v);
+
+        // Alice leaves with 98% of her money; with no profit share nothing else is taken.
+        vm.prank(alice);
+        (uint256 out, uint256 perfFee) = v.redeem(100 * SHARE, 0, alice, noData);
+        assertEq(perfFee, 0);
+        assertApproxEqRel(out, 9_800 * USDC, 1e14);
+
+        // The creator's in-kind fees are claimable and the vault stays solvent.
+        address[] memory toClaim = v.getTokens();
+        v.claimCreatorFees(toClaim);
+        assertGt(IERC20(address(nvda)).balanceOf(creator), 0);
+        assertGt(IERC20(address(aapl)).balanceOf(creator), 0);
+    }
+
+    function test_holdingFee_newInvestorDoesNotPayForThePast() public {
+        BasketVault v = _createWithHoldingFee(0, 200);
+        vm.prank(alice);
+        v.deposit(100 * SHARE, 10_100 * USDC, alice, noData);
+        vm.warp(block.timestamp + 365 days);
+
+        // Bob's deposit first charges the year Alice was in, then prices his shares.
+        vm.prank(bob);
+        uint256 paid = v.deposit(100 * SHARE, 10_100 * USDC, bob, noData);
+        assertApproxEqRel(paid, 9_800 * USDC, 1e14);
+        (,, uint256 aliceValue,) = v.positionOf(alice);
+        (,, uint256 bobValue,) = v.positionOf(bob);
+        assertApproxEqRel(aliceValue, 9_800 * USDC, 1e14);
+        assertApproxEqRel(bobValue, paid, 1e14);
+        _assertFreeBacked(v);
+    }
+
+    function test_holdingFee_notChargedWhileEmpty() public {
+        BasketVault v = _createWithHoldingFee(0, 200);
+        vm.warp(block.timestamp + 365 days);
+        vm.prank(alice);
+        uint256 paid = v.deposit(10 * SHARE, 1_010 * USDC, alice, noData);
+        assertApproxEqAbs(paid, 1_000 * USDC, 1);
+        assertEq(v.accruedCreatorFees(address(nvda)), 0);
+    }
+
+    function test_holdingFee_chargedAtMostHourly() public {
+        BasketVault v = _createWithHoldingFee(0, 200);
+        vm.prank(alice);
+        v.deposit(100 * SHARE, 10_100 * USDC, alice, noData);
+        uint256 units = v.unitsPerShare(address(nvda));
+        // Read the clock from the vault: with via_ir a bare block.timestamp can be re-read after a warp.
+        uint256 t0 = v.lastFeeAccrual();
+
+        vm.warp(t0 + 30 minutes);
+        v.accrueManagementFee();
+        assertEq(v.unitsPerShare(address(nvda)), units);
+        assertEq(v.accruedCreatorFees(address(nvda)), 0);
+
+        // The skipped half hour is not lost: it is charged with the next one.
+        vm.warp(t0 + 1 hours);
+        v.accrueManagementFee();
+        uint256 expected = IERC20(address(nvda)).balanceOf(address(v)) * 200 / 10_000 / (365 * 24);
+        uint256 fee = v.accruedCreatorFees(address(nvda)) + v.accruedProtocolFees(address(nvda));
+        assertApproxEqRel(fee, expected, 1e15);
+    }
+
+    function test_holdingFee_cutIsImmediate_riseWaitsForNotice() public {
+        BasketVault v = _createWithHoldingFee(0, 100);
+        vm.prank(alice);
+        v.deposit(100 * SHARE, 10_100 * USDC, alice, noData);
+
+        // Cut: in force at once.
+        vm.prank(creator);
+        v.setManagementFee(50);
+        assertEq(v.managementFeeBps(), 50);
+
+        // Rise: announced, not yet in force.
+        uint256 announcedAt = block.timestamp;
+        vm.prank(creator);
+        v.setManagementFee(200);
+        (uint16 rate, uint16 pending, uint64 at,) = v.managementFeeInfo();
+        assertEq(rate, 50);
+        assertEq(pending, 200);
+        assertEq(at, announcedAt + 7 days);
+
+        // A year later: 7 days at 0.5%, then 358 days at 2%.
+        vm.warp(announcedAt + 365 days);
+        (rate, pending, at,) = v.managementFeeInfo();
+        assertEq(rate, 200);
+        assertEq(pending, 0);
+        uint256 nvdaBefore = IERC20(address(nvda)).balanceOf(address(v));
+        v.accrueManagementFee();
+        assertEq(v.managementFeeBps(), 200);
+        assertEq(v.pendingManagementFeeAt(), 0);
+        uint256 expected = nvdaBefore * (50 * 7 days + 200 * 358 days) / (10_000 * 365 days);
+        uint256 fee = v.accruedCreatorFees(address(nvda)) + v.accruedProtocolFees(address(nvda));
+        assertApproxEqAbs(fee, expected, 2);
+
+        // A cut while a rise is waiting cancels the rise.
+        vm.prank(creator);
+        v.setManagementFee(200);
+        vm.prank(creator);
+        v.setManagementFee(150);
+        assertEq(v.managementFeeBps(), 150);
+        assertEq(v.pendingManagementFeeBps(), 0);
+    }
+
+    function test_holdingFee_onlyCreator_andCapped() public {
+        BasketVault v = _createWithHoldingFee(0, 100);
+        vm.prank(alice);
+        vm.expectRevert(BasketVault.NotCreator.selector);
+        v.setManagementFee(50);
+
+        vm.prank(creator);
+        vm.expectRevert(BasketVault.FeeTooHigh.selector);
+        v.setManagementFee(201);
+
+        address[] memory tokens = new address[](1);
+        tokens[0] = address(nvda);
+        uint256[] memory weights = new uint256[](1);
+        weights[0] = 10_000;
+        vm.expectRevert(BasketVault.FeeTooHigh.selector);
+        factory.createBasket("x", "x", "", tokens, weights, 0, 201);
+    }
+
+    function test_holdingFee_andProfitShareTogether_profitIsMeasuredAfterTheHoldingFee() public {
+        BasketVault v = _createWithHoldingFee(1_000, 200); // 10% of profit + 2% a year
+        vm.prank(alice);
+        v.deposit(100 * SHARE, 10_100 * USDC, alice, noData);
+        vm.warp(block.timestamp + 365 days);
+        _setPrices(165e8, 275e8); // +10%
+        // Value after a year: 10,000 * 1.10 * 0.98 = 10,780. Profit 780, profit share 78.
+        vm.prank(alice);
+        (uint256 out, uint256 perfFee) = v.redeem(100 * SHARE, 0, alice, noData);
+        assertApproxEqRel(perfFee, 78 * USDC, 1e13);
+        assertApproxEqRel(out, 10_702 * USDC, 1e13);
+    }
+
+    function testFuzz_holdingFee_keepsTheVaultSolvent(uint16 bps, uint32 gap1, uint32 gap2, uint96 shares) public {
+        bps = uint16(bound(bps, 0, 200));
+        shares = uint96(bound(shares, 1e15, 1_000 * SHARE));
+        BasketVault v = _createWithHoldingFee(1_000, bps);
+        uint256 t0 = v.lastFeeAccrual(); // see test_holdingFee_chargedAtMostHourly
+        uint256 t1 = t0 + bound(gap1, 0, 3 * 365 days);
+        vm.prank(alice);
+        v.deposit(shares, 200_000 * USDC, alice, noData);
+        vm.warp(t1);
+        vm.prank(bob);
+        v.deposit(shares, 200_000 * USDC, bob, noData);
+        _assertFreeBacked(v);
+        vm.warp(t1 + bound(gap2, 0, 3 * 365 days));
+        vm.prank(alice);
+        v.redeem(shares, 0, alice, noData);
+        vm.prank(bob);
+        v.redeem(shares, 0, bob, noData);
+        address[] memory toClaim = v.getTokens();
+        v.claimCreatorFees(toClaim);
+        v.claimProtocolFees(toClaim);
+        assertEq(v.totalSupply(), 0);
     }
 }

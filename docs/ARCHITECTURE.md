@@ -188,7 +188,8 @@ value.
 | Vault holds the assets | Investor holds tokens, app just batches orders (how smallcase works) | A profit-share fee cannot be enforced if the investor can sell tokens outside the system |
 | Fee on each investor's realised profit | Fund-level high-water mark | Matches "proportional to profit" exactly and needs no oracle. See [FEE-MODEL.md](FEE-MODEL.md) |
 | Fees set aside, then claimed | Fees sent during redemption | A blocked creator address cannot freeze redemptions |
-| Terms immutable per basket | Adjustable by creator or protocol | Investors can rely on the deal they saw |
+| Terms fixed per basket, except the holding fee | Fully adjustable by creator or protocol | Investors can rely on the deal they saw; the holding fee can follow the creator's costs, but is capped at 2% and rises need 7 days' notice |
+| Holding fee taken in kind from every holding | Mint fee shares to the creator | Keeps the fixed per-share recipe and needs no oracle; keeps fee income separate from the creator's own stake |
 | One vault contract per basket | One contract holding all baskets | Each basket is its own ERC-20 and its assets are isolated from every other basket |
 | USDC as the only currency in and out | Any token in | Cost basis and profit need one unit of account |
 | At most 12 tokens per basket | Unlimited | Keeps gas for a deposit or redemption bounded |

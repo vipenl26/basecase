@@ -57,7 +57,7 @@ Owner only. `setDefaults` affects baskets created afterwards; existing baskets k
 
 ### Events
 
-`BasketCreated(vault, creator, name, symbol, tokens, weightsBps, unitsPerShare, performanceFeeBps)`,
+`BasketCreated(vault, creator, name, symbol, tokens, weightsBps, unitsPerShare, performanceFeeBps, managementFeeBps)`,
 `SwapAdapterSet`, `TreasurySet`, `DefaultsSet`.
 
 ---
@@ -90,6 +90,12 @@ Owner only. `setDefaults` affects baskets created afterwards; existing baskets k
 | `accruedCreatorFees(token)`, `accruedProtocolFees(token)` | Fees earned and not yet claimed |
 | `lifetimeCreatorFees`, `lifetimeProtocolFees`, `lifetimeDeposits`, `lifetimeRedemptions` | Running totals in USDC |
 | `lastRebalanceAt`, `rebalanceCount` | Rebalance history |
+| `managementFeeBps` | Annual holding fee in force (0 to `MAX_MANAGEMENT_FEE_BPS` = 200) |
+| `pendingManagementFeeBps`, `pendingManagementFeeAt` | An announced rise and when it takes effect (0 when none) |
+| `lastFeeAccrual` | When the holding fee was last charged |
+
+Holding-fee constants: `MAX_MANAGEMENT_FEE_BPS` (200, i.e. 2% a year), `FEE_INCREASE_DELAY`
+(7 days), `MIN_FEE_ACCRUAL_INTERVAL` (1 hour), `YEAR` (365 days).
 
 ### Investor functions
 
@@ -137,6 +143,28 @@ Creator only. Each `Trade` is `{tokenIn, tokenOut, amountIn, minAmountOut, data}
 - Emits one `TradeExecuted` per trade, then `Rebalanced(rebalanceId, tokens, unitsPerShare)`.
 
 To move from stock A to stock B, send two trades in one call: A to USDC, then USDC to B.
+
+**`setManagementFee(newBps)`**
+Creator only. A cut (or no change) applies immediately and cancels any announced rise. A rise is
+stored as pending and takes effect `FEE_INCREASE_DELAY` later. Charges the fee owed so far first.
+
+- Reverts: `NotCreator`, `FeeTooHigh` (above 200).
+- Emits `ManagementFeeChanged(previousBps, newBps)` for a cut, or
+  `ManagementFeeChangeScheduled(currentBps, newBps, effectiveAt)` for a rise. When a rise comes
+  into force, `ManagementFeeChanged` is emitted at the next charge.
+
+**`accrueManagementFee()`**
+Anyone. Charges the holding fee owed since the last charge (at most once per
+`MIN_FEE_ACCRUAL_INTERVAL`). Also runs automatically before `deposit`, `redeem`,
+`redeemInKind`, `rebalance` and both fee claims. Moves `fraction` of every holding into the
+accrued fees, split with the protocol, and recomputes `unitsPerShare` from what is left.
+
+- Emits `ManagementFeeCharged(fraction, value, creatorValue, protocolValue)`, with `fraction`
+  scaled to 1e18 and values in USDC at oracle prices.
+
+**`managementFeeInfo() → (currentBps, pendingBps, pendingAt, accruedFraction)`**
+View. The rate in force now (an announced rise counts once its time has come), any rise still
+waiting, and the fraction of holdings the next charge would take.
 
 **`transferCreator(newCreator)`** then **`acceptCreator()`**
 Two-step hand-over of the creator role. The new address must accept, so the role cannot be sent

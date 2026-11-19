@@ -7,7 +7,7 @@ import { InvestPanel } from '../components/InvestPanel';
 import { ManagePanel } from '../components/ManagePanel';
 import { Card, Empty, Stat, TokenAvatar, toneOf, WeightBar } from '../components/ui';
 import { tokenOf, useBasket, usePosition, useTokens } from '../lib/data';
-import { amount, bps, dateTime, pct, SHARE_DECIMALS, shortAddress, toNumber, usd } from '../lib/format';
+import { amount, bps, dateTime, feeSummary, pct, SHARE_DECIMALS, shortAddress, toNumber, usd } from '../lib/format';
 import { useWallet } from '../lib/wallet';
 import { sinceInception } from './Explore';
 
@@ -28,6 +28,9 @@ export function BasketPage() {
   const isCreator = wallet.account?.toLowerCase() === b.creator.toLowerCase();
   const p = position.data;
   const pnl = p ? p.value - p.basis : 0n;
+  const stake = b.creatorStake;
+  const stakeShare = b.totalSupply > 0n ? Number((stake.shares * 1_000_000n) / b.totalSupply) / 1_000_000 : 0;
+  const yearlyFee = (value: bigint) => (value * BigInt(b.managementFeeBps)) / 10_000n;
 
   return (
     <div className="basket-layout">
@@ -40,11 +43,24 @@ export function BasketPage() {
           <p>{b.description}</p>
         </div>
 
+        {b.pendingManagementFeeAt > 0 && (
+          <div className="notice">
+            The creator has announced a holding-fee rise from {bps(b.managementFeeBps)} to{' '}
+            {bps(b.pendingManagementFeeBps)} a year, taking effect on {dateTime(b.pendingManagementFeeAt)}.
+            You can redeem before then at the current fee.
+          </div>
+        )}
+
         <div className="stats">
           <Stat label="Share price" value={usd(b.navPerShare)} hint="started at $100.00" />
           <Stat label="Since launch" value={pct(ret, { sign: true })} tone={toneOf(ret)} />
           <Stat label="Invested" value={usd(b.totalValue)} hint={`${amount(b.totalSupply, SHARE_DECIMALS, 2)} shares`} />
-          <Stat label="Creator profit share" value={bps(b.performanceFeeBps)} hint="of realised profit only" />
+          <Stat label="Fees" value={feeSummary(b.managementFeeBps, b.performanceFeeBps)} hint="set by the creator, capped by the contract" />
+          <Stat
+            label="Creator's own money"
+            value={stake.basis > 0n ? usd(stake.value) : 'None'}
+            hint={stake.basis > 0n ? `put in ${usd(stake.basis)} · owns ${pct(stakeShare)}` : 'the creator holds no shares'}
+          />
         </div>
 
         <Card title="What one share holds">
@@ -88,16 +104,29 @@ export function BasketPage() {
           </p>
         </Card>
 
-        <Card title="Terms, fixed when the basket was created">
+        <Card title="Fees and terms">
           <div className="terms">
             <div>
-              <strong>{bps(b.performanceFeeBps)} of your realised profit</strong>
+              <strong>
+                {b.managementFeeBps > 0 ? `${bps(b.managementFeeBps)} a year holding fee` : 'No holding fee'}
+              </strong>
               <span className="muted small">
-                Charged only when you redeem above what you paid. No management, entry or exit fee.
+                Taken from the basket's holdings a little at a time, so about{' '}
+                {usd(yearlyFee(100_000_000_000n))} a year on $1,000 invested. The creator can change it at any
+                time up to 2% a year: cuts apply at once, rises only after 7 days' notice.
               </span>
             </div>
             <div>
-              <strong>{bps(b.protocolFeeShareBps)} of that fee goes to the protocol</strong>
+              <strong>
+                {b.performanceFeeBps > 0 ? `${bps(b.performanceFeeBps)} of your realised profit` : 'No profit share'}
+              </strong>
+              <span className="muted small">
+                Charged only when you redeem above what you paid, measured after the holding fee. Fixed
+                for good when the basket was created. No entry or exit fee.
+              </span>
+            </div>
+            <div>
+              <strong>{bps(b.protocolFeeShareBps)} of every fee goes to the protocol</strong>
               <span className="muted small">The rest goes to the creator.</span>
             </div>
             <div>
@@ -133,6 +162,9 @@ export function BasketPage() {
               </span>
             </div>
             <div className="line"><span>Creator share if you exit now</span><span>{usd(p.feeIfExited)}</span></div>
+            {b.managementFeeBps > 0 && (
+              <div className="line"><span>Holding fee at today's value</span><span>{usd(yearlyFee(p.value))} a year</span></div>
+            )}
           </Card>
         )}
         <InvestPanel basket={b} />

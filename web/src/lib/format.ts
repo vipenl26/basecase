@@ -85,3 +85,11 @@ export function colorFor(symbol: string): string {
   for (const c of symbol) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return PALETTE[h % PALETTE.length];
 }
+
+/** "0.5% a year + 10% of profit", "No fees", ... */
+export function feeSummary(managementFeeBps: number, performanceFeeBps: number): string {
+  const parts: string[] = [];
+  if (managementFeeBps > 0) parts.push(`${bps(managementFeeBps)} a year`);
+  if (performanceFeeBps > 0) parts.push(`${bps(performanceFeeBps)} of profit`);
+  return parts.length ? parts.join(' + ') : 'No fees';
+}

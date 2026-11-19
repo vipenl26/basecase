@@ -1,9 +1,10 @@
-// Creator tools for one basket: rebalance to new target weights, and collect earned fees.
+// Creator tools for one basket: set the holding fee, rebalance to new target weights, and
+// collect earned fees.
 // Rendered only for the basket's creator.
 import { useMemo, useState } from 'react';
 import type { Address } from 'viem';
 import { basketVaultAbi } from '../abi';
-import { MAX_TOKENS } from '../config';
+import { FEE_INCREASE_DELAY, MAX_MANAGEMENT_FEE_BPS, MAX_TOKENS } from '../config';
 import { tokenOf, useAccruedCreatorFees, type Basket, type TokenMap } from '../lib/data';
 import { amount, bps, dateTime, usd } from '../lib/format';
 import { planRebalance } from '../lib/rebalance';
@@ -14,8 +15,56 @@ export function ManagePanel({ basket, tokens }: { basket: Basket; tokens: TokenM
   return (
     <>
       <FeesCard basket={basket} tokens={tokens} />
+      <HoldingFeeCard basket={basket} />
       <RebalanceCard basket={basket} tokens={tokens} />
     </>
+  );
+}
+
+function HoldingFeeCard({ basket }: { basket: Basket }) {
+  const { send, busy } = useTx();
+  const [input, setInput] = useState('');
+  const value = Number(input);
+  const newBps = Math.round(value * 100);
+  const valid = input.trim() !== '' && Number.isFinite(value) && value >= 0 && newBps <= MAX_MANAGEMENT_FEE_BPS;
+  const isRise = valid && newBps > basket.managementFeeBps;
+
+  return (
+    <Card title="Holding fee">
+      <div className="line"><span>In force now</span><span>{bps(basket.managementFeeBps)} a year</span></div>
+      {basket.pendingManagementFeeAt > 0 && (
+        <div className="line">
+          <span>Announced rise</span>
+          <span>{bps(basket.pendingManagementFeeBps)} on {dateTime(basket.pendingManagementFeeAt)}</span>
+        </div>
+      )}
+      <label>
+        <span>New annual fee <em className="muted">0 to {MAX_MANAGEMENT_FEE_BPS / 100}%</em></span>
+        <div className="input">
+          <input inputMode="decimal" placeholder={(basket.managementFeeBps / 100).toString()} value={input} onChange={(e) => setInput(e.target.value)} />
+          <span>%</span>
+        </div>
+      </label>
+      <p className="muted small">
+        {isRise
+          ? `A rise is announced now and takes effect in ${FEE_INCREASE_DELAY / 86400} days, so holders can leave first.`
+          : 'A cut takes effect immediately and cancels any announced rise.'}
+      </p>
+      <button
+        className="btn wide"
+        disabled={busy || !valid}
+        onClick={() =>
+          send(isRise ? `Announce ${value}% holding fee` : `Set ${value}% holding fee`, {
+            address: basket.address,
+            abi: basketVaultAbi,
+            functionName: 'setManagementFee',
+            args: [newBps],
+          }).then((r) => r && setInput(''))
+        }
+      >
+        {isRise ? 'Announce rise' : 'Set fee'}
+      </button>
+    </Card>
   );
 }
 
@@ -46,7 +95,10 @@ function FeesCard({ basket, tokens }: { basket: Basket; tokens: TokenMap }) {
     >
       <div className="line"><span>Earned to date</span><span>{usd(basket.lifetimeCreatorFees)}</span></div>
       {fees.length === 0 ? (
-        <p className="muted small">Nothing to claim right now. You earn when investors redeem at a profit.</p>
+        <p className="muted small">
+          Nothing to claim right now. You earn the holding fee over time (charged at most hourly, in the
+          basket's own tokens) and your profit share when investors redeem at a profit.
+        </p>
       ) : (
         fees.map((f) => {
           const info = tokenOf(tokens, f.token);

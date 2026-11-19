@@ -84,6 +84,7 @@ Base). The 27 are in [BasketVault.t.sol](../contracts/test/BasketVault.t.sol):
 | Creation | Weights convert to the right quantities; bad inputs are rejected |
 | Deposit | Exact backing bought, unused USDC refunded, limits enforced, a thieving adapter is caught |
 | Redemption and fee | Fee on profit only; nothing on a loss; pro-rata and averaged cost basis; zero-fee baskets; DEX costs reduce profit first |
+| Holding fee | Annual rate taken pro rata; new investors do not pay for the past; nothing while empty; hourly accrual; cuts at once, rises after 7 days; creator-only and capped; profit measured after the holding fee; solvency under random fees and holding periods (fuzz) |
 | Transfers | Cost basis moves with shares |
 | In-kind redemption | Works with a broken swap venue; fee withheld in kind; fees claimable |
 | Fee claims | Right amounts to creator and treasury; backing untouched |

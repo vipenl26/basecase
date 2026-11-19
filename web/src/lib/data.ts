@@ -85,6 +85,13 @@ export type Basket = {
   description: string;
   creator: Address;
   performanceFeeBps: number;
+  /** annual holding fee in force, bps of the basket's holdings */
+  managementFeeBps: number;
+  /** an announced holding-fee rise (0 when none is waiting) and when it takes effect */
+  pendingManagementFeeBps: number;
+  pendingManagementFeeAt: number;
+  /** the creator's own money in the basket */
+  creatorStake: { shares: bigint; basis: bigint; value: bigint };
   protocolFeeShareBps: number;
   rebalanceSlippageBps: number;
   rebalanceCooldown: number;
@@ -122,6 +129,10 @@ export async function fetchBasket(address: Address): Promise<Basket> {
     read('lifetimeRedemptions'),
     publicClient.readContract({ address, abi: basketVaultAbi, functionName: 'getComposition' }),
   ]);
+  const [feeInfo, stake] = await Promise.all([
+    publicClient.readContract({ address, abi: basketVaultAbi, functionName: 'managementFeeInfo' }),
+    publicClient.readContract({ address, abi: basketVaultAbi, functionName: 'positionOf', args: [creator] }),
+  ]);
 
   const [tokens, units] = composition;
   // Value of each token's slice of one share, so weights are right even when nobody has invested yet.
@@ -147,6 +158,10 @@ export async function fetchBasket(address: Address): Promise<Basket> {
   return {
     address, name, symbol, description, creator,
     performanceFeeBps: Number(performanceFeeBps),
+    managementFeeBps: Number(feeInfo[0]),
+    pendingManagementFeeBps: Number(feeInfo[1]),
+    pendingManagementFeeAt: Number(feeInfo[2]),
+    creatorStake: { shares: stake[0], basis: stake[1], value: stake[2] },
     protocolFeeShareBps: Number(protocolFeeShareBps),
     rebalanceSlippageBps: Number(rebalanceSlippageBps),
     rebalanceCooldown: Number(rebalanceCooldown),
@@ -228,8 +243,11 @@ export function useUsdcBalance(account: Address | undefined) {
 export type AccruedFee = { token: Address; amount: bigint };
 
 export async function fetchAccruedCreatorFees(basket: Basket): Promise<AccruedFee[]> {
-  // Cash redemptions accrue USDC; in-kind redemptions accrue the basket's own tokens.
-  const candidates = Array.from(new Set([deployment.usdc, ...basket.holdings.map((h) => h.token)]));
+  // Cash redemptions accrue USDC; in-kind redemptions and the holding fee accrue the basket's
+  // tokens, including ones a rebalance has since sold out of, so check every listed stock.
+  const candidates = Array.from(
+    new Set([deployment.usdc, ...deployment.stocks.map((s) => s.token), ...basket.holdings.map((h) => h.token)]),
+  );
   const amounts = await Promise.all(
     candidates.map((token) =>
       publicClient.readContract({

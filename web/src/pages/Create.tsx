@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { parseEventLogs, type Address } from 'viem';
 import { basketFactoryAbi } from '../abi';
 import { Card, Empty, TokenAvatar } from '../components/ui';
-import { deployment, INITIAL_SHARE_PRICE, MAX_PERFORMANCE_FEE_BPS, MAX_TOKENS } from '../config';
+import { deployment, INITIAL_SHARE_PRICE, MAX_MANAGEMENT_FEE_BPS, MAX_PERFORMANCE_FEE_BPS, MAX_TOKENS } from '../config';
 import { useTokens } from '../lib/data';
 import { toNumber } from '../lib/format';
 import { useTx } from '../lib/tx';
@@ -22,6 +22,7 @@ export function Create() {
   const [symbol, setSymbol] = useState('');
   const [description, setDescription] = useState('');
   const [feePct, setFeePct] = useState(10);
+  const [holdingPct, setHoldingPct] = useState(0.5);
   const [rows, setRows] = useState<Row[]>([{ token: '', weight: '50' }, { token: '', weight: '50' }]);
 
   const all = Object.values(tokens.data ?? {});
@@ -50,7 +51,7 @@ export function Create() {
       address: deployment.factory,
       abi: basketFactoryAbi,
       functionName: 'createBasket',
-      args: [name.trim(), symbol, description.trim(), rows.map((r) => r.token as Address), weightsBps.map(BigInt), Math.round(feePct * 100)],
+      args: [name.trim(), symbol, description.trim(), rows.map((r) => r.token as Address), weightsBps.map(BigInt), Math.round(feePct * 100), Math.round(holdingPct * 100)],
     });
     if (!receipt) return;
     const [created] = parseEventLogs({ abi: basketFactoryAbi, eventName: 'BasketCreated', logs: receipt.logs });
@@ -131,6 +132,21 @@ export function Create() {
         </div>
       </Card>
 
+      <Card title="Your holding fee">
+        <div className="form">
+          <label>
+            <span>{holdingPct.toFixed(2)}% a year of what the basket holds</span>
+            <input type="range" min={0} max={MAX_MANAGEMENT_FEE_BPS / 100} step={0.05} value={holdingPct} onChange={(e) => setHoldingPct(Number(e.target.value))} />
+          </label>
+          <p className="muted small">
+            Like an ETF's expense ratio: on $10,000 invested for a year you earn about $
+            {(10_000 * holdingPct / 100).toFixed(2)}, before the protocol's cut. You can change it later.
+            Cuts apply at once; rises take effect 7 days after you announce them, so investors can
+            leave first. The maximum is {MAX_MANAGEMENT_FEE_BPS / 100}% a year.
+          </p>
+        </div>
+      </Card>
+
       <Card title="Your profit share">
         <div className="form">
           <label>
@@ -140,7 +156,8 @@ export function Create() {
           <p className="muted small">
             Example: an investor puts in $1,000 and redeems for $1,300. Profit is $300, so the fee
             is ${(300 * feePct / 100).toFixed(2)}. If they redeem for less than $1,000, you earn
-            nothing. The maximum is {MAX_PERFORMANCE_FEE_BPS / 100}%.
+            nothing. The maximum is {MAX_PERFORMANCE_FEE_BPS / 100}%. Fixed for good once the basket
+            is created; set it to 0% to charge only the holding fee.
           </p>
         </div>
       </Card>

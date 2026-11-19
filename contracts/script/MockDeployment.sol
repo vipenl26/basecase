@@ -82,7 +82,8 @@ abstract contract MockDeployment is Script {
             "The companies selling the picks and shovels of the AI build-out: chips, cloud and models.",
             _tokens3("NVDAc", "MSFTc", "GOOGLc"),
             _weights3(4_000, 3_000, 3_000),
-            1_000
+            1_000, // 10% of profit
+            50 // plus 0.5% a year
         );
         _create(
             "High Beta Frontier",
@@ -90,7 +91,8 @@ abstract contract MockDeployment is Script {
             "Concentrated, volatile bets on electrification, space and bitcoin treasuries.",
             _tokens3("TSLAc", "SPCXc", "MSTRc"),
             _weights3(4_000, 3_500, 2_500),
-            1_500
+            1_500, // 15% of profit, no holding fee
+            0
         );
         address[] memory core = new address[](4);
         core[0] = _token("AAPLc");
@@ -108,13 +110,17 @@ abstract contract MockDeployment is Script {
             "Three consumer platforms with a 20% USDC cushion to rebalance into dips.",
             core,
             coreWeights,
-            500
+            0, // no profit share
+            100 // 1% a year, like a classic fund
         );
+        // The creator puts their own money into their flagship basket: skin in the game.
+        usdc.approve(aiBasket, type(uint256).max);
+        BasketVault(aiBasket).deposit(10e18, 1_050e6, vm.addr(a.creatorKey), new bytes[](0));
         vm.stopBroadcast();
 
-        // A first investment so the app has something to show.
+        // A first outside investment so the app has something to show.
         vm.startBroadcast(a.investorKey);
-        usdc.approve(aiBasket, type(uint256).max);
+        if (a.investorKey != a.creatorKey) usdc.approve(aiBasket, type(uint256).max);
         BasketVault(aiBasket).deposit(25e18, 2_600e6, investor, new bytes[](0));
         vm.stopBroadcast();
 
@@ -128,9 +134,10 @@ abstract contract MockDeployment is Script {
         string memory description,
         address[] memory tokens,
         uint256[] memory weights,
-        uint16 feeBps
+        uint16 profitShareBps,
+        uint16 holdingFeeBps
     ) private returns (address) {
-        return factory.createBasket(name, symbol, description, tokens, weights, feeBps);
+        return factory.createBasket(name, symbol, description, tokens, weights, profitShareBps, holdingFeeBps);
     }
 
     function _token(string memory symbol) private view returns (address) {

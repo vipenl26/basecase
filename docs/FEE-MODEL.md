@@ -1,10 +1,70 @@
 # The fee model
 
-The brief was: creators earn a small reward, and the reward is proportional to the profit.
-This document says exactly what that means in Basecase, shows the arithmetic, and explains why it
-was built this way.
+A creator runs a basket like a fund manager, in the open, and can charge two fees. Both are set
+by the creator, both are shown on the basket page before anyone invests, and both are capped by
+the contract:
 
-## The rule
+| Fee | What it is | Range | Can the creator change it? |
+|---|---|---|---|
+| **Holding fee** | A yearly percentage of what the basket holds, like an ETF's expense ratio | 0% to 2% a year | Yes, at any time. Cuts apply at once; rises take effect 7 days after they are announced |
+| **Profit share** | A percentage of the profit each investor actually takes home | 0% to 20% of profit | No, fixed when the basket is created |
+
+A creator can use either, both or neither. The protocol keeps a fixed slice of every fee
+(default 10%). There is no entry fee and no exit fee.
+
+The basket page also shows how much of their own money the creator has put into the basket
+(what they paid and what it is worth now), so investors can see whether the creator has skin in
+the game.
+
+This document shows the arithmetic for both fees and explains why they work this way.
+
+## The holding fee
+
+### The rule
+
+The vault charges the fee by taking a time-pro-rata slice of every holding, then shrinking the
+per-share recipe to match. Nobody has to send a payment, and every holder pays in proportion to
+what they hold, for as long as they hold it:
+
+```
+fraction        = managementFeeBps x secondsElapsed / (10,000 x 365 days)
+taken (each token) = holding x fraction
+protocol part   = taken x protocolFeeShareBps / 10,000
+creator part    = taken - protocol part
+unitsPerShare   = what is left / totalSupply
+```
+
+- It is charged at most once an hour, automatically before every deposit, redemption, rebalance
+  and fee claim, and by anyone who calls `accrueManagementFee()`. Because it runs before a
+  deposit, a new investor never pays for time before they joined.
+- The fee is taken in kind: the creator and the protocol receive the basket's own tokens (stocks
+  and USDC, in the basket's proportions), which they claim like any other accrued fee.
+- While a basket has no investors, nothing is charged.
+
+The code is `_accrueManagementFee` in [BasketVault.sol](../contracts/src/BasketVault.sol).
+
+### Changing it
+
+`setManagementFee(newBps)` is creator-only and capped at 200 (2% a year).
+
+- **A cut, or no change,** applies immediately and cancels any announced rise.
+- **A rise** is announced, not applied. It takes effect 7 days later (`FEE_INCREASE_DELAY`). The
+  basket page shows a notice with the new rate and the date, so holders can redeem first at the
+  old rate. Time before the rise takes effect is charged at the old rate, time after at the new
+  one.
+
+### Example
+
+A basket charges 1% a year and holds $100,000. After a year the vault has moved $1,000 of its
+holdings into fees: $900 for the creator and $100 for the protocol. The share price is 1% lower
+than it would otherwise be. An investor who held $1,000 for six months paid about $5.
+
+If the creator announces a rise to 1.5%, nothing changes for 7 days; then the higher rate applies
+from that moment on.
+
+## The profit share
+
+### The rule
 
 When an investor redeems shares, the vault compares what those shares sold for with what the
 investor originally paid for them:
@@ -21,14 +81,15 @@ investorGets = proceeds - fee
   (0% to 20%). It can never be changed afterwards.
 - `protocolFeeShareBps` is the protocol's slice of the fee (default 1,000, i.e. 10% of the fee,
   hard-capped at 25%). It is copied into the basket at creation and also never changes.
-- There is **no other fee**: no management fee, no entry fee, no exit fee.
+- Profit is measured on real cash in and out, so it already reflects the holding fee: an investor
+  never pays a profit share on value the holding fee took.
 
 Both numbers are public `immutable` values on the vault, so anyone can check the deal on-chain.
 The code is `_splitFee` in [BasketVault.sol](../contracts/src/BasketVault.sol).
 
-## Worked examples
+### Worked examples
 
-All examples use a 10% profit share and the default 10% protocol slice.
+All examples use a 10% profit share, no holding fee, and the default 10% protocol slice.
 
 ### 1. Redeem at a profit
 
@@ -137,17 +198,32 @@ rides back up for free, and someone who buys at the peak pays for gains they did
 per-investor rule is the literal reading of "proportional to the profit": each person pays on
 their own gain, measured in real USDC, with no oracle involved in a cash redemption.
 
-**Why no management fee?** A flat percentage of assets pays the creator whether or not investors
-make money. The brief was a reward tied to profit, so there is none.
+**Why offer a holding fee as well?** A profit share alone pays the creator only when investors
+redeem at a profit, which can mean no income for months. A holding fee pays steadily, the way
+fund managers are usually paid. Offering both lets each creator choose, and investors see the
+choice before they invest.
 
-**Why cap the fee at 20%?** So "small reward" is enforced by code rather than by promise. The cap
-is a constant in [BasketFactory.sol](../contracts/src/BasketFactory.sol).
+**Why can the creator change the holding fee, but not the profit share?** Running a basket costs
+more or less over time, so the holding fee can follow. The 7-day notice on rises keeps it fair:
+nobody is charged a higher fee they had no chance to avoid. The profit share is fixed because a
+change would apply to gains already earned under the old terms.
+
+**Why take the holding fee in kind rather than by minting shares?** Each share is backed by a
+fixed recipe of tokens. Taking a slice of the tokens keeps that true and needs no price oracle
+for the charge itself. Minting new shares to the creator would dilute the recipe and mix fee
+income into the creator's own stake, which the basket page shows separately.
+
+**Why the caps (2% a year, 20% of profit)?** So "small fee" is enforced by code rather than by
+promise. The caps are constants in [BasketVault.sol](../contracts/src/BasketVault.sol) and
+[BasketFactory.sol](../contracts/src/BasketFactory.sol).
 
 ## Known limits of the model
 
-- **The creator is paid only when investors redeem.** A basket that is up 50% with no
-  redemptions has paid its creator nothing yet. The basket page shows the creator what is
-  accrued and what would be owed if holders exited now.
+- **The profit share is paid only when investors redeem.** A basket that is up 50% with no
+  redemptions has paid its creator no profit share yet. The basket page shows the creator what is
+  accrued and what would be owed if holders exited now. The holding fee accrues regardless.
+- **The holding fee is charged at most hourly.** Someone who enters and leaves within the same
+  hour may pay up to an hour more or less than exact. At 2% a year, an hour is 0.0002%.
 - **No loss carry-forward across separate positions.** If an investor loses money in one basket
   and makes money in another, the profitable basket still charges its fee. Within one basket,
   averaging handles this naturally.

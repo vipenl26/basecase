@@ -18,8 +18,9 @@ import {OracleRegistry} from "./OracleRegistry.sol";
 ///        - which swap adapter vaults trade through,
 ///        - where the protocol's fee share is paid,
 ///        - the defaults new baskets are created with.
-///      Fee and rebalance terms are copied into each vault as immutables when it is created, so
-///      nothing the owner does later can change the deal for an existing basket.
+///      Fee and rebalance terms are copied into each vault when it is created, so nothing the
+///      owner does later can change the deal for an existing basket. (The basket's own creator
+///      can change its holding fee, within a hard cap and with notice before any rise.)
 contract BasketFactory is Ownable2Step {
     uint256 public constant BPS = 10_000;
     /// @notice Hard cap on the profit share a creator can charge (20% of realised profit).
@@ -57,7 +58,8 @@ contract BasketFactory is Ownable2Step {
         address[] tokens,
         uint256[] weightsBps,
         uint256[] unitsPerShare,
-        uint16 performanceFeeBps
+        uint16 performanceFeeBps,
+        uint16 managementFeeBps
     );
     event SwapAdapterSet(address indexed swapAdapter);
     event TreasurySet(address indexed treasury);
@@ -105,6 +107,9 @@ contract BasketFactory is Ownable2Step {
     /// @param weightsBps Target weight of each constituent in basis points. Must sum to 10,000.
     /// @param performanceFeeBps Share of investors' realised profit the creator earns
     ///        (at most MAX_PERFORMANCE_FEE_BPS). Immutable.
+    /// @param managementFeeBps Annual holding fee on the basket's assets (at most
+    ///        BasketVault.MAX_MANAGEMENT_FEE_BPS). The creator can change it later; rises take
+    ///        effect only after a notice period.
     /// @return vault Address of the new basket vault (which is also its share token).
     function createBasket(
         string calldata name,
@@ -112,7 +117,8 @@ contract BasketFactory is Ownable2Step {
         string calldata description,
         address[] calldata tokens,
         uint256[] calldata weightsBps,
-        uint16 performanceFeeBps
+        uint16 performanceFeeBps,
+        uint16 managementFeeBps
     ) external returns (address vault) {
         if (bytes(name).length == 0 || bytes(symbol).length == 0) revert EmptyName();
         if (performanceFeeBps > MAX_PERFORMANCE_FEE_BPS) revert FeeTooHigh();
@@ -146,6 +152,7 @@ contract BasketFactory is Ownable2Step {
                     tokens: tokens,
                     unitsPerShare: units,
                     performanceFeeBps: performanceFeeBps,
+                    managementFeeBps: managementFeeBps,
                     protocolFeeShareBps: protocolFeeShareBps,
                     rebalanceSlippageBps: rebalanceSlippageBps,
                     rebalanceCooldown: rebalanceCooldown
@@ -156,7 +163,9 @@ contract BasketFactory is Ownable2Step {
         isBasket[vault] = true;
         _baskets.push(vault);
         _basketsByCreator[msg.sender].push(vault);
-        emit BasketCreated(vault, msg.sender, name, symbol, tokens, weightsBps, units, performanceFeeBps);
+        emit BasketCreated(
+            vault, msg.sender, name, symbol, tokens, weightsBps, units, performanceFeeBps, managementFeeBps
+        );
     }
 
     // ------------------------------------------------------------------------------------------
