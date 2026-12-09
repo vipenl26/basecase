@@ -20,8 +20,9 @@ export function App() {
         </Routes>
       </main>
       <footer className="footer">
-        Basecase is experimental, unaudited software. Tokenized stocks are available only in
-        eligible jurisdictions outside the US. Nothing here is investment advice.
+        <strong>Not available to people in the United States or to US persons.</strong> Tokenized
+        stocks are offered only in eligible jurisdictions outside the US. Basecase is experimental,
+        unaudited software. Nothing here is investment advice.
       </footer>
       <DevPanel />
     </>

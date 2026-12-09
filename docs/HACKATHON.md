@@ -3,18 +3,20 @@
 Basecase was started in response to Base's
 [Stocks Maxxing Season](https://www.base.org/stocksmaxxing). This page collects what the
 campaign asks for and where Basecase stands. It is a summary of the campaign page and
-[official rules](https://www.base.org/stocksmaxxing/rules) as read on 14 November 2026; check
-both again before submitting, because rewards, dates and criteria can change.
+[official rules](https://www.base.org/stocksmaxxing/rules) as read on 14 November 2026 (dates
+rechecked on 10 December 2026); check both again before submitting, because rewards, dates and
+criteria can change.
 
 The announcement post on X (the first link in the original brief) could not be read
 automatically, so nothing here is taken from it.
 
 ## The campaign
 
-- One month, **5 November to 5 December 2026**, "$100,000+ in rewards".
+- **5 November to 12 December 2026** (extended from 5 December), "$100,000+ in rewards".
 - Timeline: applications opened 5 Nov; partner brainstorm 6 to 13 Nov; build and launch 13 Nov to
-  5 Dec; **submit by 5 Dec**. Times default to UTC (IST is UTC+5:30), so confirm the exact
-  cut-off on the campaign page.
+  12 Dec; **submit by 11:59 PM UTC on 12 December 2026** (5:29 AM IST on 13 December).
+- How to submit, per the campaign FAQ: share a video demo (the FAQ suggests Loom) in a public X
+  post tagging @buildonbase, then complete the submission form.
 - Three tracks, judged separately:
   1. Meme and Community Economies
   2. Agentic Stock Finance
@@ -27,9 +29,11 @@ automatically, so nothing here is taken from it.
 **Track 3, Programmable Stock Markets.** Creator-run custom portfolios with transparent,
 enforceable fees are squarely "custom portfolios, indexes".
 
-**Also Track 1, Meme and Community Economies.** Every basket is a token, so influencers and
-communities can launch creator coins backed by real stocks rather than by nothing. The rules
-allow one submission per track, so Basecase can be entered in both; check the submission form.
+**Possibly also Track 1, Meme and Community Economies.** Every basket is a token, so
+influencers and communities can launch creator coins backed by real stocks rather than by
+nothing. The rules (section 5) let one project enter more than one track only if the campaign
+page allows it, and a project can win only one track prize unless that page says otherwise.
+Check the submission form; if it allows only one track, enter Track 3.
 
 The pitch in three lines:
 
@@ -45,18 +49,29 @@ The pitch in three lines:
 | Requirement | Status |
 |---|---|
 | Built on, or meaningfully integrated with, Base | Wired to ten Base tokenized stocks, their Chainlink feeds and their Aerodrome pools; the full flow passes in simulation against live Base. **Not yet deployed** |
-| Fits a track | Track 3, and Track 1 for creator coins |
-| Original work; pre-existing code disclosed | Written from scratch during the build window. Uses OpenZeppelin Contracts and forge-std (open source) |
-| Public X post with a **video demo**, tagging @buildonbase | To do |
-| Official submission form with the post link and track | To do |
+| Fits a track | Track 3; Track 1 as well only if the campaign page allows one project in several tracks |
+| Original work; the form must say what was built during the Quest Period | All of it: the first commit is 15 November 2026, inside the 5 November to 12 December window. Uses OpenZeppelin Contracts and forge-std (open source) |
+| Public X post with a **video demo explaining how it works** (Loom is the example given), tagging @buildonbase | To do |
+| Submission form with the X post link, the track(s) and anything else it asks | To do. It is not complete until Base receives it |
 | Team of up to 5, all 18+, none from OFAC-sanctioned regions, one named representative | To confirm |
-| One submission per track | To confirm |
+| Same identity throughout; no automated or multiple accounts | Use one X account and one wallet for everything |
+| Not enabling trading for US users (campaign FAQ) | Tokenized stocks on Base are offered only outside the US. The app says it is not available to people in the US or US persons, in the footer of every page and next to the Invest and Launch buttons. There is no geoblocking |
+| No implied endorsement by Base, partners, the stock issuers or the companies whose stocks are used; no claim of shareholder rights such as voting | Met: the app and docs make no such claims. Base and partner names may be used only to say Basecase took part |
+| No infringement of anyone's publicity rights | The creator coins Lily King and RealBull are fictional. Keep real people's names and handles out of the video and the X post |
 | Mainnet deployment | **Not required.** The rules say testnet is allowed and not judged less favourably |
 | Open source | Not required |
+| Keep it running after submitting | Not required |
 
 Eligibility notes from the campaign page: teams building a new tokenized-stock product qualify
 (launching a token is optional). Teams that launched a token before 5 August are not eligible by
-default.
+default. Projects that enable trading for US users are not eligible.
+
+What entering gives Base: you keep ownership, but Base, its affiliates and the track's partner get
+a licence to use the public materials (the X post, video, project name, logo and description) to
+promote the campaign, for its length plus two years. Winners also agree to the use of their name,
+X handle and likeness in promotion. Winners must answer within 7 days and pass identity, age,
+residence and sanctions checks, with a tax form (W-8BEN outside the US) and a Base wallet address;
+prizes are paid in USDC on Base, normally within 30 days.
 
 ## Suggested demo video (about two minutes)
 
@@ -78,7 +93,8 @@ The local demo is built to be filmed. Run `./scripts/dev.sh` and:
 7. **Prices −20%, redeem as Bob.** No profit, so no fee. This is the key moment.
 8. **Create a basket** in under thirty seconds.
 
-Say clearly in the video that the demo uses simulated stocks and prices on a local chain.
+Say clearly in the video that the demo uses simulated stocks and prices (on a local chain, or on
+Base Sepolia once deployed), and that the creator coins' personas are fictional.
 
 ## Before submitting
 

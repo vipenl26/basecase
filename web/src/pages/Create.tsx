@@ -171,8 +171,11 @@ export function Create() {
       {problems.length > 0 && (
         <ul className="problems">{problems.map((p) => <li key={p}>{p}</li>)}</ul>
       )}
+      <p className="muted small">
+        By launching you confirm you are not in the United States and not a US person.
+      </p>
       <button className="btn wide" disabled={busy || problems.length > 0 || !wallet.account} onClick={create}>
-        {wallet.account ? 'Create basket' : 'Connect a wallet to create'}
+        {wallet.account ? 'Launch coin' : 'Connect a wallet to launch'}
       </button>
     </div>
   );

@@ -117,6 +117,9 @@ function Invest({ basket, slippage }: { basket: Basket; slippage: number }) {
         transaction. No entry fee.
         {basket.managementFeeBps > 0 && ` While you hold, a ${bps(basket.managementFeeBps)} a year holding fee is taken from the basket's holdings.`}
       </p>
+      <p className="muted small">
+        By investing you confirm you are not in the United States and not a US person.
+      </p>
       <button className="btn wide" disabled={busy || !budget || shares === 0n || tooMuch} onClick={invest}>
         {tooMuch ? 'Insufficient USDC' : 'Invest'}
       </button>
