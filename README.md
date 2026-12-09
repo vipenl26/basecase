@@ -6,6 +6,13 @@ ETF run by a fund manager, except everything is in the open: what the basket hol
 cash it keeps in USDC, what the creator charges, and how much of their own money the creator has
 put in.
 
+**Creator coins.** Every basket is its own ERC-20 token, so a creator or influencer can launch a
+coin under their own name that is backed by stocks instead of by nothing. Buying the coin mints
+new tokens and buys the stocks behind them; selling burns tokens and pays out the backing. The
+local demo includes two creator coins from fictional influencers: **Lily King ($LILY)**, a
+momentum coin with a cash buffer, and **RealBull ($BULL)**, a megacap conviction coin. Each
+creator holds a stake in their own coin, shown on its page.
+
 Think of it as [smallcase](https://www.smallcase.com) rebuilt on top of the Coinbase tokenized
 stocks that launched on Base, and aimed at the "Programmable Stock Markets" track of
 [Stocks Maxxing Season](https://www.base.org/stocksmaxxing) (custom portfolios and indexes).
@@ -54,9 +61,10 @@ You need [Foundry](https://getfoundry.sh) and Node.js 20 or newer.
 ./scripts/dev.sh
 ```
 
-This starts a local chain on port 8546, deploys the protocol with ten mock stocks and three
-sample baskets, and serves the app at <http://localhost:5180>. No wallet needed: the app has
-built-in demo accounts (Creator, Alice, Bob) in the top-right menu.
+This starts a local chain on port 8546, deploys the protocol with ten mock stocks, three sample
+baskets and two creator coins, and serves the app at <http://localhost:5180>. No wallet needed:
+the app has built-in demo accounts (Creator, Alice, Bob, and the two coin creators Lily King and
+RealBull) in the top-right menu.
 
 A good first tour:
 
@@ -126,6 +134,8 @@ Aerodrome pools. Six more test the swap adapter on ordinary tokens, and
 ## Important
 
 Tokenized stocks on Base are offered only in eligible jurisdictions outside the United States.
+A creator coin should carry the creator's own name or a new one; naming a coin after someone else,
+or implying their endorsement, is not allowed. Lily King and RealBull are fictional.
 Running a product that pools investor money and pays a manager a performance fee is regulated
 activity in most countries. This repository is software, not legal or investment advice. Get
 proper advice before launching it to the public.

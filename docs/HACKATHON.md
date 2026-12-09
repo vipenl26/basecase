@@ -24,21 +24,28 @@ automatically, so nothing here is taken from it.
 
 ## Where Basecase fits
 
-**Track 3, Programmable Stock Markets.** Creator-run custom portfolios with a transparent,
-enforceable profit share are squarely "custom portfolios, indexes".
+**Track 3, Programmable Stock Markets.** Creator-run custom portfolios with transparent,
+enforceable fees are squarely "custom portfolios, indexes".
+
+**Also Track 1, Meme and Community Economies.** Every basket is a token, so influencers and
+communities can launch creator coins backed by real stocks rather than by nothing. The rules
+allow one submission per track, so Basecase can be entered in both; check the submission form.
 
 The pitch in three lines:
 
-- Anyone can launch a stock basket; anyone can buy it in one transaction.
-- Every holding, trade and fee is on-chain; the creator can rebalance but can never withdraw.
-- The creator is paid only from profit investors actually realise. No profit, no fee.
+- Anyone can launch a coin backed by a basket of tokenized stocks and cash; anyone can buy it in
+  one transaction.
+- Every holding, trade and fee is on-chain, and so is the creator's own stake; the creator can
+  rebalance but can never withdraw investors' assets.
+- Fees are set by the creator, shown up front and capped by the contract: a holding fee of up to
+  2% a year (rises need 7 days' notice) and/or a share of realised profit of up to 20%.
 
 ## What the rules require
 
 | Requirement | Status |
 |---|---|
 | Built on, or meaningfully integrated with, Base | Wired to ten Base tokenized stocks, their Chainlink feeds and their Aerodrome pools; the full flow passes in simulation against live Base. **Not yet deployed** |
-| Fits a track | Track 3 |
+| Fits a track | Track 3, and Track 1 for creator coins |
 | Original work; pre-existing code disclosed | Written from scratch during the build window. Uses OpenZeppelin Contracts and forge-std (open source) |
 | Public X post with a **video demo**, tagging @buildonbase | To do |
 | Official submission form with the post link and track | To do |
@@ -55,7 +62,8 @@ default.
 
 The local demo is built to be filmed. Run `./scripts/dev.sh` and:
 
-1. **Explore.** Three baskets, each showing composition, return, fees and the creator's own
+1. **Explore.** Two creator coins from fictional influencers (Lily King's $LILY and RealBull's
+   $BULL) and three themed baskets, each showing composition, return, fees and the creator's own
    money in it. "Consumer Core + Cash" keeps 20% in USDC and charges 1% a year with no profit
    share; "High Beta Frontier" charges only a profit share.
 2. **Open "AI Compute Leaders".** Show the per-share recipe, the fees (0.5% a year plus 10% of

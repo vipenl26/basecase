@@ -22,7 +22,9 @@ What it does:
 2. Deploys the protocol with mocks if it is not already deployed
    ([DeployLocal.s.sol](../contracts/script/DeployLocal.s.sol)): mock USDC, ten mock stocks at
    realistic prices, settable price feeds, a mock DEX charging 0.30% per swap, the registry, the
-   factory, three sample baskets, and one sample investment by Alice. The same setup is shared
+   factory, three sample baskets, two sample creator coins (Lily King's $LILY and RealBull's
+   $BULL, fictional influencers who each hold a stake), and one sample investment by Alice. The
+   same setup is shared
    with the testnet deployment through
    [MockDeployment.sol](../contracts/script/MockDeployment.sol).
 3. Installs web dependencies on first run, copies ABIs and addresses into the web app, and
@@ -56,6 +58,8 @@ knowledge; they exist only for local testing.
 |---|---|---|
 | Protocol owner, treasury | `0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266` | 100,000 mock USDC |
 | Creator of the sample baskets | `0x70997970C51812dc3A010C7d01b50e0d17dc79C8` | 100,000 mock USDC |
+| Lily King, creator of $LILY | `0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65` | 100,000 mock USDC |
+| RealBull, creator of $BULL | `0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc` | 100,000 mock USDC |
 | Alice (already holds 25 AICOMP shares) | `0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC` | about 97,500 mock USDC |
 | Bob | `0x90F79bf6EB2c4f870365E785982E1f101E93b906` | 100,000 mock USDC |
 
@@ -215,8 +219,9 @@ private key. Pass it through the environment or use `--account` with a Foundry k
 The hackathon rules allow testnet submissions. Coinbase tokenized stocks do not exist on Base
 Sepolia, so [DeployTestnet.s.sol](../contracts/script/DeployTestnet.s.sol) deploys the same mocks
 as the local demo: mock USDC, ten mock stocks, price feeds anyone can set, the mock DEX, the
-registry, the factory and the three sample baskets. One key plays every role (deployer, protocol
-owner, treasury, creator of the sample baskets, first investor). The script refuses to run on
+registry, the factory, the three sample baskets and the two creator coins. One key plays every
+role (deployer, protocol owner, treasury, creator of the sample baskets and coins, first
+investor). The script refuses to run on
 Base mainnet.
 
 Cost: about 36 million gas, roughly 0.0002 ETH at Base Sepolia's usual gas price. Use a fresh key

@@ -62,21 +62,27 @@ export function Create() {
 
   return (
     <div className="narrow">
-      <h1>Create a basket</h1>
+      <h1>Launch a coin</h1>
       <p className="muted">
-        Your basket launches at ${INITIAL_SHARE_PRICE} per share. The weights below are converted
-        into a fixed quantity of each token per share at today's oracle prices. The name, thesis
-        and profit share are permanent once created.
+        Name it after a theme, or after yourself as a creator coin. Either way it is a token,
+        ${symbol || 'SYMBOL'}, that anyone can buy and that is always backed by the stocks and cash you
+        choose below. It launches at ${INITIAL_SHARE_PRICE} per token: the weights are converted into a
+        fixed quantity of each holding per token at today's oracle prices. The name, thesis and
+        profit share are permanent once created.
       </p>
 
       <Card title="Identity">
         <div className="form">
           <label><span>Name</span>
-            <input value={name} maxLength={40} placeholder="AI Infrastructure" onChange={(e) => setName(e.target.value)} />
+            <input value={name} maxLength={40} placeholder="Your name, or a theme like AI Infrastructure" onChange={(e) => setName(e.target.value)} />
           </label>
           <label><span>Symbol</span>
             <input value={symbol} maxLength={10} placeholder="AIINFRA" onChange={(e) => setSymbol(e.target.value.toUpperCase())} />
           </label>
+          <p className="muted small">
+            Use your own name or a new one. Do not name a coin after someone else or suggest they
+            endorse it.
+          </p>
           <label><span>Thesis <em className="muted">stored on-chain, cannot be edited later</em></span>
             <textarea value={description} maxLength={280} rows={3} placeholder="Why these stocks, in a sentence or two." onChange={(e) => setDescription(e.target.value)} />
           </label>

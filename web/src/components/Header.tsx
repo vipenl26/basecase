@@ -18,7 +18,7 @@ export function Header() {
       </NavLink>
       <nav>
         <NavLink to="/" end>Explore</NavLink>
-        <NavLink to="/create">Create</NavLink>
+        <NavLink to="/create">Launch</NavLink>
         <NavLink to="/portfolio">Portfolio</NavLink>
       </nav>
       <div className="wallet">

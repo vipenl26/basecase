@@ -13,7 +13,8 @@ import {MockDex} from "../src/mocks/MockDex.sol";
 /// @title MockDeployment
 /// @notice Shared by DeployLocal (Anvil) and DeployTestnet (Base Sepolia): deploys the protocol
 ///         with mock USDC, ten mock tokenized stocks, settable price feeds and a mock DEX, then
-///         launches three sample baskets and makes one sample investment.
+///         launches three sample baskets, two sample creator coins (baskets launched by fictional
+///         influencers under their own names) and makes one sample investment.
 /// @dev Every mock is an open faucet or settable by anyone. That is the point of the demo, and
 ///      it is why these contracts must never be used with real assets.
 abstract contract MockDeployment is Script {
@@ -31,6 +32,9 @@ abstract contract MockDeployment is Script {
         uint256 investorKey;
         /// accounts that receive 100,000 mock USDC
         address[] funded;
+        /// creators of the two sample creator coins (fictional personas)
+        uint256 lilyKingKey;
+        uint256 realBullKey;
     }
 
     Stock[] stocks;
@@ -118,6 +122,36 @@ abstract contract MockDeployment is Script {
         BasketVault(aiBasket).deposit(10e18, 1_050e6, vm.addr(a.creatorKey), new bytes[](0));
         vm.stopBroadcast();
 
+        // Creator coins: an influencer launches a token under their own name, backed by stocks,
+        // and buys a stake in it first. The personas are fictional.
+        vm.startBroadcast(a.lilyKingKey);
+        address lily = _create(
+            "Lily King",
+            "LILY",
+            "Calls the next mania before it blooms. High-momentum names, with a 20% cash buffer to buy when the bloom fades.",
+            _tokens4("TSLAc", "MSTRc", "SPCXc", address(0)),
+            _weights4(3_000, 2_500, 2_500, 2_000),
+            1_000, // 10% of profit
+            100 // plus 1% a year
+        );
+        usdc.approve(lily, type(uint256).max);
+        BasketVault(lily).deposit(20e18, 2_100e6, vm.addr(a.lilyKingKey), new bytes[](0));
+        vm.stopBroadcast();
+
+        vm.startBroadcast(a.realBullKey);
+        address bull = _create(
+            "RealBull",
+            "BULL",
+            "Never selling. Concentrated conviction in the megacaps building the future.",
+            _tokens4("NVDAc", "METAc", "AMZNc", "GOOGLc"),
+            _weights4(3_500, 2_500, 2_000, 2_000),
+            1_500, // 15% of profit
+            50 // plus 0.5% a year
+        );
+        usdc.approve(bull, type(uint256).max);
+        BasketVault(bull).deposit(50e18, 5_200e6, vm.addr(a.realBullKey), new bytes[](0));
+        vm.stopBroadcast();
+
         // A first outside investment so the app has something to show.
         vm.startBroadcast(a.investorKey);
         if (a.investorKey != a.creatorKey) usdc.approve(aiBasket, type(uint256).max);
@@ -152,6 +186,35 @@ abstract contract MockDeployment is Script {
         t[0] = _token(a);
         t[1] = _token(b);
         t[2] = _token(c);
+    }
+
+    /// @dev Three stocks plus a fourth: a stock symbol, or USDC when `d` is passed as address(0).
+    function _tokens4(string memory a, string memory b, string memory c, address d)
+        private
+        view
+        returns (address[] memory t)
+    {
+        t = new address[](4);
+        t[0] = _token(a);
+        t[1] = _token(b);
+        t[2] = _token(c);
+        t[3] = d == address(0) ? address(usdc) : d;
+    }
+
+    function _tokens4(string memory a, string memory b, string memory c, string memory d)
+        private
+        view
+        returns (address[] memory t)
+    {
+        t = _tokens4(a, b, c, _token(d));
+    }
+
+    function _weights4(uint256 a, uint256 b, uint256 c, uint256 d) private pure returns (uint256[] memory w) {
+        w = new uint256[](4);
+        w[0] = a;
+        w[1] = b;
+        w[2] = c;
+        w[3] = d;
     }
 
     function _weights3(uint256 a, uint256 b, uint256 c) private pure returns (uint256[] memory w) {

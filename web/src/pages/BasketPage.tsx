@@ -8,7 +8,7 @@ import { ManagePanel } from '../components/ManagePanel';
 import { Card, Empty, Stat, TokenAvatar, toneOf, WeightBar } from '../components/ui';
 import { tokenOf, useBasket, usePosition, useTokens } from '../lib/data';
 import { amount, bps, dateTime, feeSummary, pct, SHARE_DECIMALS, shortAddress, toNumber, usd } from '../lib/format';
-import { useWallet } from '../lib/wallet';
+import { personaName, useWallet } from '../lib/wallet';
 import { sinceInception } from './Explore';
 
 export function BasketPage() {
@@ -38,7 +38,23 @@ export function BasketPage() {
         <div className="basket-title">
           <h1>{b.name}</h1>
           <span className="muted">
-            {b.symbol} · created by {shortAddress(b.creator)}{isCreator ? ' (you)' : ''} on {dateTime(b.createdAt)}
+            ${b.symbol} · created by {personaName(wallet.personas, b.creator) ?? shortAddress(b.creator)}
+            {isCreator ? ' (you)' : ''} on {dateTime(b.createdAt)}
+            {wallet.client && wallet.label === undefined && (
+              <>
+                {' · '}
+                <button
+                  className="linkish"
+                  onClick={() =>
+                    wallet.client!
+                      .watchAsset({ type: 'ERC20', options: { address: b.address, symbol: b.symbol, decimals: 18 } })
+                      .catch(() => undefined)
+                  }
+                >
+                  Add ${b.symbol} to wallet
+                </button>
+              </>
+            )}
           </span>
           <p>{b.description}</p>
         </div>
@@ -63,7 +79,7 @@ export function BasketPage() {
           />
         </div>
 
-        <Card title="What one share holds">
+        <Card title={`What one $${b.symbol} holds`}>
           <WeightBar holdings={b.holdings} tokens={tokens.data} />
           <table className="table">
             <thead>
@@ -99,8 +115,9 @@ export function BasketPage() {
             </tbody>
           </table>
           <p className="muted small">
-            Each share is backed by exactly the quantities above, held by the vault contract at{' '}
-            <code>{b.address}</code>. The recipe changes only when the creator rebalances.
+            ${b.symbol} is an ERC-20 token. Each one is backed by exactly the quantities above, held by
+            the token's own contract at <code>{b.address}</code>. Buying mints new tokens; selling burns
+            them and pays out the backing. The recipe changes only when the creator rebalances.
           </p>
         </Card>
 

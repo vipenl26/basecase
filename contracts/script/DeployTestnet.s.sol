@@ -7,8 +7,8 @@ import {MockDeployment} from "./MockDeployment.sol";
 /// @notice Deploys the demo to a public testnet (Base Sepolia) with MOCK stocks, MOCK USDC and
 ///         MOCK price feeds. Coinbase tokenized stocks do not exist on Base Sepolia, so this is
 ///         the same setup as the local demo, on a network anyone can reach. One key plays every
-///         role: deployer, protocol owner, treasury, creator of the three sample baskets and the
-///         first investor.
+///         role: deployer, protocol owner, treasury, creator of the sample baskets and creator
+///         coins, and the first investor.
 ///
 ///           export PRIVATE_KEY=0x...                       # funded with a little Base Sepolia ETH
 ///           export BASE_SEPOLIA_RPC_URL=https://sepolia.base.org
@@ -24,7 +24,7 @@ contract DeployTestnet is MockDeployment {
         address[] memory funded = new address[](1);
         funded[0] = vm.addr(key);
         // A year of staleness: nobody is required to poke the mock feeds for the demo to keep working.
-        _deployMocks(Accounts(key, key, key, funded), 365 days);
+        _deployMocks(Accounts(key, key, key, funded, key, key), 365 days);
         _writeDeployment(false);
     }
 }
