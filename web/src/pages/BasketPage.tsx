@@ -129,7 +129,7 @@ export function BasketPage() {
               </strong>
               <span className="muted small">
                 Taken from the basket's holdings a little at a time, so about{' '}
-                {usd(yearlyFee(100_000_000_000n))} a year on $1,000 invested. The creator can change it at any
+                {usd(yearlyFee(1_000_000_000n))} a year on $1,000 invested. The creator can change it at any
                 time up to 2% a year: cuts apply at once, rises only after 7 days' notice.
               </span>
             </div>
