@@ -237,13 +237,26 @@ forge script script/DeployTestnet.s.sol --rpc-url base_sepolia --broadcast  # de
 ```
 
 The broadcast writes `contracts/deployments/84532.json`. Commit that file: the hosted app is built
-from it. Then build the app:
+from it.
+
+**Hosting on GitHub Pages.** [.github/workflows/pages.yml](../.github/workflows/pages.yml) builds
+the app for Base Sepolia on every push to `main` and publishes it at
+`https://<owner>.github.io/<repo>/`. Turn it on once under Settings → Pages → Source: GitHub
+Actions. Set the Builder Code as a repository variable so every transaction is attributed:
 
 ```bash
-cd web && VITE_CHAIN_ID=84532 npm run build
+gh variable set VITE_BUILDER_CODE --body bc_xxxxxxxx
 ```
 
-and host `web/dist` as a static site. Visitors connect a browser wallet, which the app switches to
+**Hosting anywhere else.** Build it yourself:
+
+```bash
+cd web && VITE_CHAIN_ID=84532 VITE_BUILDER_CODE=bc_xxxxxxxx npm run build
+```
+
+and host `web/dist` as a static site that serves `index.html` for unknown paths (the app uses
+client-side routes). Set `BASE_PATH=/sub/path/` when building if it is not served from the domain
+root. Visitors connect a browser wallet, which the app switches to
 Base Sepolia. They need a little Base Sepolia ETH for gas; mock USDC comes from **Get 10,000
 USDC** in the demo controls, which are shown on testnet as on the local demo.
 

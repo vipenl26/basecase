@@ -79,7 +79,8 @@ should be a multisig with a timelock; today it is whatever address deploys.
 These are real and unresolved. None is hidden.
 
 1. **No audit, no formal verification, no bug bounty.**
-2. **Not deployed, and never used with real funds.** The full flow has been run against the
+2. **Deployed only to Base Sepolia with mock stocks, and never used with real funds.** The full
+   flow has been run against the
    real stock tokens and pools only in simulation: a fork test suite and a dry run executed by a
    Base node (see [BASE-INTEGRATION.md](BASE-INTEGRATION.md)). In those runs a vault could hold
    and transfer all ten tokens, but the issuer can change a token's transfer policy at any time.

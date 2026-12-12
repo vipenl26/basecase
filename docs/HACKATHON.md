@@ -14,7 +14,9 @@ automatically, so nothing here is taken from it.
 
 - **5 November to 12 December 2026** (extended from 5 December), "$100,000+ in rewards".
 - Timeline: applications opened 5 Nov; partner brainstorm 6 to 13 Nov; build and launch 13 Nov to
-  12 Dec; **submit by 11:59 PM UTC on 12 December 2026** (5:29 AM IST on 13 December).
+  12 Dec. The submission form and Base's announcement post say **11:59 PM EST on 12 December
+  2026** (10:29 AM IST on 13 December); the rules page says 11:59 PM UTC (5:29 AM IST on 13
+  December). Aim for the earlier one.
 - How to submit, per the campaign FAQ: share a video demo (the FAQ suggests Loom) in a public X
   post tagging @buildonbase, then complete the submission form.
 - Three tracks, judged separately:
@@ -48,7 +50,7 @@ The pitch in three lines:
 
 | Requirement | Status |
 |---|---|
-| Built on, or meaningfully integrated with, Base | Wired to ten Base tokenized stocks, their Chainlink feeds and their Aerodrome pools; the full flow passes in simulation against live Base. **Not yet deployed** |
+| Built on, or meaningfully integrated with, Base | Wired to ten Base tokenized stocks, their Chainlink feeds and their Aerodrome pools; the full flow passes in simulation against live Base. **Deployed on Base Sepolia with mock stocks** (addresses in the [README](../README.md#base-sepolia-deployment)); app at <https://vipenl26.github.io/basecase/> |
 | Fits a track | Track 3; Track 1 as well only if the campaign page allows one project in several tracks |
 | Original work; the form must say what was built during the Quest Period | All of it: the first commit is 15 November 2026, inside the 5 November to 12 December window. Uses OpenZeppelin Contracts and forge-std (open source) |
 | Public X post with a **video demo explaining how it works** (Loom is the example given), tagging @buildonbase | To do |
@@ -94,18 +96,18 @@ The local demo is built to be filmed. Run `./scripts/dev.sh` and:
 8. **Create a basket** in under thirty seconds.
 
 Say clearly in the video that the demo uses simulated stocks and prices (on a local chain, or on
-Base Sepolia once deployed), and that the creator coins' personas are fictional.
+Base Sepolia), and that the creator coins' personas are fictional.
 
 ## Before submitting
 
 - [x] Decide: testnet deployment with mocks, or mainnet with real stocks. Decided on 16 November
       2026: Base Sepolia with mocks
-- [ ] Deploy to Base Sepolia and host the app (see [DEPLOYMENT.md](DEPLOYMENT.md#testnet-base-sepolia-mock-stocks))
+- [x] Deploy to Base Sepolia (12 December 2026) and host the app on GitHub Pages (see [DEPLOYMENT.md](DEPLOYMENT.md#testnet-base-sepolia-mock-stocks))
 - [ ] Apply through the campaign's application form if not already done
 - [x] Find which pools hold stock liquidity (Aerodrome Slipstream; see [BASE-INTEGRATION.md](BASE-INTEGRATION.md))
 - [ ] Re-run `npm run simulate:base` and the fork suite close to the deadline
 - [ ] Join the relevant partner Telegram groups
-- [ ] Consider a [Builder Code](https://docs.base.org/build-on-base/assign-user-attributes) for attribution
+- [x] Register a [Builder Code](https://docs.base.org/apps/builder-codes/app-developers) (`bc_cy5co385`) and append it to every transaction
 - [ ] Record the demo, post on X tagging @buildonbase, submit the form
 - [ ] State what was built during the campaign window and what is simulated
 

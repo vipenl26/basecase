@@ -8,7 +8,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createWalletClient, custom, http, type Address, type WalletClient } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { chain, deployment, rpcUrl } from '../config';
+import { chain, dataSuffix, deployment, rpcUrl } from '../config';
 
 // Anvil's default accounts. These private keys are published in Foundry's documentation and are
 // worthless on any real network. They are only offered when the deployment is marked `local`.
@@ -72,7 +72,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     if (!deployment.local) return;
     const persona = DEV_PERSONAS[index];
     const account = privateKeyToAccount(persona.key);
-    const client = createWalletClient({ account, chain, transport: http(rpcUrl) });
+    const client = createWalletClient({ account, chain, transport: http(rpcUrl), dataSuffix });
     setState({ account: account.address, label: persona.label, client });
     remember(`dev:${index}`);
   }, []);
@@ -88,7 +88,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       // The wallet does not know this chain yet: offer to add it.
       await probe.addChain({ chain });
     }
-    setState({ account, client: createWalletClient({ account, chain, transport: custom(provider) }) });
+    setState({ account, client: createWalletClient({ account, chain, transport: custom(provider), dataSuffix }) });
     remember('injected');
   }, []);
 
@@ -111,7 +111,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     if (!provider?.on || state.label !== undefined || !state.account) return;
     const onAccounts = (accounts: Address[]) => {
       if (accounts.length === 0) disconnect();
-      else setState({ account: accounts[0], client: createWalletClient({ account: accounts[0], chain, transport: custom(provider) }) });
+      else setState({ account: accounts[0], client: createWalletClient({ account: accounts[0], chain, transport: custom(provider), dataSuffix }) });
     };
     provider.on('accountsChanged', onAccounts);
     return () => provider.removeListener?.('accountsChanged', onAccounts);

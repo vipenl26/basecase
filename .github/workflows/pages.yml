@@ -1,0 +1,74 @@
+# Builds the web app for Base Sepolia and publishes it on GitHub Pages.
+#
+# Optional repository variables (Settings > Secrets and variables > Actions > Variables):
+#   VITE_CHAIN_ID      defaults to 84532 (Base Sepolia); needs contracts/deployments/<id>.json
+#   VITE_RPC_URL       defaults to the chain's public RPC
+#   VITE_LOG_RANGE     defaults to 200, the public RPC's eth_getLogs limit
+#   VITE_BUILDER_CODE  Base Builder Code appended to every transaction (ERC-8021)
+name: Deploy app to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: foundry-rs/foundry-toolchain@v1
+
+      # The app reads its ABIs from contracts/out (see web/scripts/sync-contracts.mjs).
+      - name: Compile contracts
+        working-directory: contracts
+        run: forge build --skip test --skip script
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install
+        working-directory: web
+        run: npm ci
+
+      - name: Build
+        working-directory: web
+        env:
+          VITE_CHAIN_ID: ${{ vars.VITE_CHAIN_ID || '84532' }}
+          VITE_RPC_URL: ${{ vars.VITE_RPC_URL }}
+          VITE_LOG_RANGE: ${{ vars.VITE_LOG_RANGE }}
+          VITE_BUILDER_CODE: ${{ vars.VITE_BUILDER_CODE }}
+          BASE_PATH: /${{ github.event.repository.name }}/
+        run: |
+          npm run build
+          # Pages has no rewrites: serve the app for every unknown path so deep links work.
+          cp dist/index.html dist/404.html
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

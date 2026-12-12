@@ -17,12 +17,32 @@ Think of it as [smallcase](https://www.smallcase.com) rebuilt on top of the Coin
 stocks that launched on Base, and aimed at the "Programmable Stock Markets" track of
 [Stocks Maxxing Season](https://www.base.org/stocksmaxxing) (custom portfolios and indexes).
 
-> **Status: working prototype, unaudited, not deployed.** Everything runs end to end on a local
-> chain with mock stocks. The same contracts have also been run against the real tokenized
-> stocks and their Aerodrome pools on Base, but only in simulation (a fork test suite and a dry
-> run on a Base node). Nothing is deployed and no real money has moved. Read
+> **Status: working prototype, unaudited, live on Base Sepolia with mock stocks.** Try it at
+> **<https://vipenl26.github.io/basecase/>** with a browser wallet on Base Sepolia. The stocks,
+> prices and USDC there are mocks (get test USDC from the app's demo controls), and the two
+> creator coins' personas are fictional. The same contracts have also been run against the real
+> tokenized stocks and their Aerodrome pools on Base mainnet, but only in simulation (a fork test
+> suite and a dry run on a Base node). Nothing is on mainnet and no real money has moved. Read
 > [docs/SECURITY.md](docs/SECURITY.md) and the open items in
 > [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) before putting real money anywhere near it.
+
+### Base Sepolia deployment
+
+| Contract | Address |
+|---|---|
+| BasketFactory | [0x448a1C48583E5c1c9dC3e8Ff91FB6Cfa7c82bd51](https://sepolia.basescan.org/address/0x448a1C48583E5c1c9dC3e8Ff91FB6Cfa7c82bd51) |
+| OracleRegistry | [0xf42eCE72d7c723E7b5FF043fc481adBC2a92A026](https://sepolia.basescan.org/address/0xf42eCE72d7c723E7b5FF043fc481adBC2a92A026) |
+| Swap adapter (MockDex) | [0xC18da04Da67De32E739aa3047F98D96bF9919228](https://sepolia.basescan.org/address/0xC18da04Da67De32E739aa3047F98D96bF9919228) |
+| Mock USDC | [0x61FCc492722A1bB46fde93477E5718841a6B4625](https://sepolia.basescan.org/address/0x61FCc492722A1bB46fde93477E5718841a6B4625) |
+| Lily King ($LILY) | [0x2a62d0414fb881A7F263c89B72e9F49Ae6c1bBfa](https://sepolia.basescan.org/address/0x2a62d0414fb881A7F263c89B72e9F49Ae6c1bBfa) |
+| RealBull ($BULL) | [0x8666ee502a04eA6FaE486dE765451fcFd77C7AAe](https://sepolia.basescan.org/address/0x8666ee502a04eA6FaE486dE765451fcFd77C7AAe) |
+| AI Compute Leaders ($AICOMP) | [0xaA221337BD688D221c38AF86fe27eae097ed2542](https://sepolia.basescan.org/address/0xaA221337BD688D221c38AF86fe27eae097ed2542) |
+| High Beta Frontier ($FRONTIER) | [0x3Af84b74f6Cfd2A0389fE24e1071364458a7D10B](https://sepolia.basescan.org/address/0x3Af84b74f6Cfd2A0389fE24e1071364458a7D10B) |
+| Consumer Core + Cash ($CORECASH) | [0xA7599F1D520308E7Cb7a516b7e6E2Ee3bFB290c5](https://sepolia.basescan.org/address/0xA7599F1D520308E7Cb7a516b7e6E2Ee3bFB290c5) |
+
+The mock stock tokens and price feeds are listed in
+[contracts/deployments/84532.json](contracts/deployments/84532.json). Every transaction the hosted
+app sends carries the Base Builder Code `bc_cy5co385` (ERC-8021).
 
 ## How it works, in one minute
 

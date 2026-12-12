@@ -9,13 +9,15 @@ import './styles.css';
 
 // Provider order matters: transactions need the wallet and the query cache.
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 4_000, retry: 1 } } });
+// The app may be served from a sub-path (GitHub Pages serves it at /<repo>/); see vite.config.ts.
+const basename = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       <WalletProvider>
         <TxProvider>
-          <BrowserRouter>
+          <BrowserRouter basename={basename}>
             <App />
           </BrowserRouter>
         </TxProvider>

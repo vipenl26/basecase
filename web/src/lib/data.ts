@@ -290,7 +290,7 @@ const ACTIVITY_EVENTS = ['Deposited', 'Redeemed', 'RedeemedInKind', 'Rebalanced'
 // cap set, logs are read in windows of that size: once for recent history (at most
 // MAX_BACKFILL_WINDOWS windows back), then only the new blocks on each refresh. Set
 // VITE_LOG_RANGE to your provider's limit, or 0 for no limit (the default on the local chain).
-const LOG_RANGE = BigInt(import.meta.env.VITE_LOG_RANGE ?? (deployment.local ? 0 : 200));
+const LOG_RANGE = BigInt(import.meta.env.VITE_LOG_RANGE || (deployment.local ? 0 : 200));
 const MAX_BACKFILL_WINDOWS = 100n;
 const LOG_CONCURRENCY = 5;
 

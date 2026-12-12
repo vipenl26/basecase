@@ -6,7 +6,10 @@
 //   VITE_RPC_URL   JSON-RPC endpoint (default: local Anvil on :8546, or the chain's public RPC)
 //   VITE_LOG_RANGE most blocks one eth_getLogs call may span (default 200 off the local chain,
 //                  the public Base RPCs' limit; 0 means no limit)
-import { defineChain, type Address, type Chain } from 'viem';
+//   VITE_BUILDER_CODE  Base Builder Code (from dashboard.base.org); when set, every transaction
+//                  the app sends carries it as an ERC-8021 attribution suffix
+import { Attribution } from 'ox/erc8021';
+import { defineChain, type Address, type Chain, type Hex } from 'viem';
 import { base, baseSepolia } from 'viem/chains';
 
 export type Deployment = {
@@ -28,7 +31,7 @@ const files = import.meta.glob<Deployment>('./deployments/*.json', { eager: true
 const deployments: Record<number, Deployment> = {};
 for (const d of Object.values(files)) deployments[d.chainId] = d;
 
-export const chainId = Number(import.meta.env.VITE_CHAIN_ID ?? 31337);
+export const chainId = Number(import.meta.env.VITE_CHAIN_ID || 31337);
 
 const found = deployments[chainId];
 if (!found) {
@@ -48,7 +51,12 @@ const anvil = defineChain({
 
 const chains: Record<number, Chain> = { 31337: anvil, [base.id]: base, [baseSepolia.id]: baseSepolia };
 export const chain: Chain = chains[chainId] ?? anvil;
-export const rpcUrl: string = import.meta.env.VITE_RPC_URL ?? chain.rpcUrls.default.http[0];
+export const rpcUrl: string = import.meta.env.VITE_RPC_URL || chain.rpcUrls.default.http[0];
+
+/** Base Builder Code, if configured. */
+export const builderCode: string | undefined = import.meta.env.VITE_BUILDER_CODE?.trim() || undefined;
+/** ERC-8021 suffix appended to the calldata of every transaction, so Base can attribute it to this app. */
+export const dataSuffix: Hex | undefined = builderCode ? Attribution.toDataSuffix({ codes: [builderCode] }) : undefined;
 
 /** Every basket starts at 100 USDC per share (BasketFactory.INITIAL_SHARE_PRICE). */
 export const INITIAL_SHARE_PRICE = 100;

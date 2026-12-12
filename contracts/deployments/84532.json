@@ -1,0 +1,22 @@
+{
+  "chainId": 84532,
+  "local": false,
+  "mock": true,
+  "deployBlock": 70809655,
+  "factory": "0x448a1C48583E5c1c9dC3e8Ff91FB6Cfa7c82bd51",
+  "oracle": "0xf42eCE72d7c723E7b5FF043fc481adBC2a92A026",
+  "swapAdapter": "0xC18da04Da67De32E739aa3047F98D96bF9919228",
+  "usdc": "0x61FCc492722A1bB46fde93477E5718841a6B4625",
+  "stocks": [
+    {"symbol":"NVDAc","name":"NVIDIA Corporation","token":"0x16BA13AC31B1F2Fc491b6119d2c0721080c4C460","feed":"0x400f6B5ca1b572fa0065d87C67C303F05dEFEEe4"},
+    {"symbol":"AAPLc","name":"Apple Inc.","token":"0xFfF5b2e3F5D494157859861c81EB7caB9BC5B827","feed":"0x1C596cB77f0b1E0412dC0921b96F2984dc8A91A6"},
+    {"symbol":"MSFTc","name":"Microsoft Corporation","token":"0xf233e5D144f8Fb0866293C4Cc371071343Ee55a2","feed":"0x0Bdd6b15983478cf397A2C8e36a86d1e64DE61aF"},
+    {"symbol":"GOOGLc","name":"Alphabet Inc.","token":"0x5F19b9f90Bcf7b96F4404da8B0579D6Dae6b06C9","feed":"0x02Fe6FC25189480F9B22D8B6c54b7dB758C3D121"},
+    {"symbol":"AMZNc","name":"Amazon.com Inc.","token":"0x8e619233A8301C836a9d0D205aD865C81784e143","feed":"0x47367c0AB91D3e5055e2Af33Ece12c682bD18fF2"},
+    {"symbol":"METAc","name":"Meta Platforms Inc.","token":"0x56CAf2135e5d59781A1905f0909B29547eCb29f9","feed":"0x2582313995CF21E60B9ba541bd66e98F99a1E791"},
+    {"symbol":"TSLAc","name":"Tesla Inc.","token":"0x84F9f1c537835129D0a0E20a6804C845BF185872","feed":"0xD71546ED4dfda2C247285a1d95Cc56aaaE3dfE4a"},
+    {"symbol":"MSTRc","name":"Strategy Inc.","token":"0x6Ba7b8AAe192164e5741bc3C5cd738b0F72f6FD0","feed":"0x9C2Ba5eD7694C099c61a4536e3e78e8374725872"},
+    {"symbol":"SNDKc","name":"Sandisk Corporation","token":"0x5577722584F7b624522c690D4a9FDF6c04cA9A5D","feed":"0xd5bb7B63b82eC958EC95780366fcdD2BCA43553c"},
+    {"symbol":"SPCXc","name":"SpaceX","token":"0xca3Ce468FF2fF2b31D727658BA2cA7e61e78104D","feed":"0x144a329E9064bAb8ebd3F1Ce20026474Ff539e72"}
+  ]
+}
